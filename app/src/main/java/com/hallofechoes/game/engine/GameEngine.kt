@@ -143,6 +143,18 @@ object GameEngine {
         return state.currentLevel.tileAt(fx, fy).type == TileType.FOUNTAIN
     }
 
+    fun revealAroundParty(state: GameState): GameState {
+        val lvlIdx = state.currentLevelIndex
+        val currentSet = state.visitedTiles[lvlIdx].orEmpty().toMutableSet()
+        val px = state.partyX
+        val py = state.partyY
+        currentSet.add("$px,$py")
+        for (dir in Direction.entries) {
+            currentSet.add("${px + dir.dx},${py + dir.dy}")
+        }
+        return state.copy(visitedTiles = state.visitedTiles + (lvlIdx to currentSet))
+    }
+
     fun stepTick(state: GameState): GameState {
         val nextTick = state.tick + 1
         var updated = state.copy(tick = nextTick)
@@ -269,7 +281,7 @@ object GameEngine {
             }
         }
 
-        return next
+        return revealAroundParty(next)
     }
 
     fun interactAhead(state: GameState): GameState {

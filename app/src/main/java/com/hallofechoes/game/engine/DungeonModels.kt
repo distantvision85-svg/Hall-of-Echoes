@@ -303,7 +303,7 @@ data class DungeonLevel(
 
 @Serializable
 data class GameState(
-    val schemaVersion: Int = 6,
+    val schemaVersion: Int = 7,
     val tick: Long = 0L,
     val currentLevelIndex: Int = 0,
     val partyX: Int = 1,
@@ -318,6 +318,7 @@ data class GameState(
     val trueSightTicks: Int = 0,
     val isSleeping: Boolean = false,
     val hasWon: Boolean = false,
+    val visitedTiles: Map<Int, Set<String>> = emptyMap(),
     val cheats: CheatConfig = CheatConfig(),
     val levels: List<DungeonLevel> = emptyList(),
     val projectiles: List<Projectile> = emptyList(),

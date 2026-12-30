@@ -6,20 +6,40 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hallofechoes.game.engine.GameEngine
 import com.hallofechoes.game.engine.RuneMagic
+import com.hallofechoes.game.engine.SoundEvent
 
 @Composable
 fun DungeonHudScreen(viewModel: GameViewModel) {
     val state by viewModel.state.collectAsState()
     val isMuted by viewModel.isMuted.collectAsState()
+    val saveSlots by viewModel.saveSlots.collectAsState()
+    val haptics = LocalHapticFeedback.current
     val nextRow = RuneMagic.nextRowFor(state.queuedRunes)
+
     var showCheatMenu by remember { mutableStateOf(false) }
     var showSpellbook by remember { mutableStateOf(false) }
+    var showAutomap by remember { mutableStateOf(false) }
+    var showSaveSlots by remember { mutableStateOf(false) }
     var inspectedChampIndex by remember { mutableStateOf<Int?>(null) }
+
+    LaunchedEffect(state.soundSeq) {
+        if (state.soundSeq > 0L) {
+            when (state.lastSoundEvent) {
+                SoundEvent.HURT, SoundEvent.ATTACK, SoundEvent.SPELL ->
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                SoundEvent.SWITCH, SoundEvent.DOOR ->
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                else -> Unit
+            }
+        }
+    }
 
     if (showCheatMenu) {
         CheatMenuDialog(
@@ -43,6 +63,21 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
         }
     }
 
+    if (showAutomap) {
+        AutomapDialog(state = state, onDismiss = { showAutomap = false })
+    }
+
+    if (showSaveSlots) {
+        SaveSlotsDialog(
+            slots = saveSlots,
+            onSaveSlot = { viewModel.saveToSlot(it) },
+            onLoadSlot = { viewModel.loadFromSlot(it) },
+            onDeleteSlot = { viewModel.deleteSlot(it) },
+            onNewGame = { viewModel.startNewExpedition() },
+            onDismiss = { showSaveSlots = false }
+        )
+    }
+
     inspectedChampIndex?.let { idx ->
         state.champions.getOrNull(idx)?.let { champ ->
             ChampionInventoryDialog(
@@ -54,6 +89,36 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
                 onDismiss = { inspectedChampIndex = null }
             )
         }
+    }
+
+    val partyFallen = state.champions.isNotEmpty() && state.champions.none { it.isAlive }
+    if (partyFallen) {
+        AlertDialog(
+            onDismissRequest = {},
+            containerColor = Color(0xFF1F1418),
+            title = {
+                Text("Your Party Has Fallen", color = Color(0xFFFF6B6B), fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text(
+                    "Silence claims the Hall of Echoes. Load a saved slot or begin a fresh expedition.",
+                    color = Color(0xFFDCE2EC),
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(onClick = { viewModel.startNewExpedition() }) {
+                    Text("New Expedition")
+                }
+            },
+            dismissButton = {
+                if (saveSlots.any { it.exists }) {
+                    OutlinedButton(onClick = { showSaveSlots = true }) {
+                        Text("Load Save")
+                    }
+                }
+            }
+        )
     }
 
     val mirrorAhead = GameEngine.facingMirror(state)
@@ -104,7 +169,7 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
         // 2. First-Person 2.5D Viewport
         DungeonViewport(state = state, onInteract = { viewModel.interact() })
 
-        // Mirror recruitment prompt if facing an unrecruited Champion Mirror
+        // Contextual prompts
         if (mirrorAhead != null) {
             Button(
                 onClick = { viewModel.interact() },
@@ -181,6 +246,7 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
             }
         }
 
+        // 5. Utility & Cast Bar (2 compact rows for clean ergonomics on all screens)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -193,32 +259,57 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
             ) {
                 Text(
                     "Cast: ${state.queuedRunes.joinToString(" ").ifEmpty { "Runes" }}",
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     maxLines = 1
                 )
             }
-            OutlinedButton(onClick = { showSpellbook = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                Text("Tome", fontSize = 10.sp)
+            OutlinedButton(onClick = { showSpellbook = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text("Tome", fontSize = 11.sp)
             }
-            OutlinedButton(onClick = { viewModel.clearRunes() }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                Text("Clr", fontSize = 10.sp)
+            OutlinedButton(onClick = { viewModel.clearRunes() }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text("Clr", fontSize = 11.sp)
             }
-            OutlinedButton(onClick = { viewModel.toggleSleep() }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                Text(if (state.isSleeping) "Wake" else "Camp", fontSize = 10.sp)
-            }
-            OutlinedButton(onClick = { showCheatMenu = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                val badge = if (state.cheats.activeCount > 0) "(${state.cheats.activeCount})" else ""
-                Text("Cheats$badge", fontSize = 10.sp)
-            }
-            OutlinedButton(onClick = { viewModel.toggleMute() }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                Text(if (isMuted) "Mute" else "SFX", fontSize = 10.sp)
-            }
-            OutlinedButton(onClick = { viewModel.saveGame() }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                Text("Save", fontSize = 10.sp)
+            OutlinedButton(onClick = { showAutomap = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text("Map", fontSize = 11.sp)
             }
         }
 
-        // 5. Classic 6-Button Movement Pad
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            OutlinedButton(
+                onClick = { viewModel.toggleSleep() },
+                contentPadding = PaddingValues(horizontal = 6.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(if (state.isSleeping) "Wake" else "Camp", fontSize = 11.sp)
+            }
+            OutlinedButton(
+                onClick = { showCheatMenu = true },
+                contentPadding = PaddingValues(horizontal = 6.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                val badge = if (state.cheats.activeCount > 0) " (${state.cheats.activeCount})" else ""
+                Text("Cheats$badge", fontSize = 11.sp)
+            }
+            OutlinedButton(
+                onClick = { viewModel.toggleMute() },
+                contentPadding = PaddingValues(horizontal = 6.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(if (isMuted) "Muted" else "SFX", fontSize = 11.sp)
+            }
+            OutlinedButton(
+                onClick = { showSaveSlots = true },
+                contentPadding = PaddingValues(horizontal = 6.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Saves", fontSize = 11.sp)
+            }
+        }
+
+        // 6. Classic 6-Button Movement Pad
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(onClick = { viewModel.turnLeft() }, modifier = Modifier.weight(1f)) { Text("Turn L") }

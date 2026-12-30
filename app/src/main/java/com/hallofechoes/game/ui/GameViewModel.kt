@@ -17,7 +17,7 @@ import java.io.File
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val json = Json { ignoreUnknownKeys = true }
-    private val saveFile = File(application.filesDir, "hall_of_echoes_slot_01.json")
+    private val appContext = application
 
     private val soundEngine = SoundEngine()
     private var lastPlayedSoundSeq = 0L
@@ -27,6 +27,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _state = MutableStateFlow(loadInitialState(application))
     val state: StateFlow<GameState> = _state.asStateFlow()
+
+    private val _saveSlots = MutableStateFlow(readSlotSummaries())
+    val saveSlots: StateFlow<List<SaveSlotSummary>> = _saveSlots.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -44,6 +47,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
+    private fun slotFile(slotNumber: Int): File =
+        File(appContext.filesDir, "hall_of_echoes_slot_0${slotNumber.coerceIn(1, 3)}.json")
 
     fun moveForward() = _state.update { GameEngine.moveParty(it, it.partyFacing) }
     fun moveBackward() = _state.update { GameEngine.moveParty(it, it.partyFacing.opposite()) }
@@ -85,17 +91,64 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun restorePartyFull() = _state.update { GameEngine.restorePartyFull(it) }
 
-    fun saveGame() {
+    fun saveToSlot(slotNumber: Int = 1) {
         runCatching {
-            saveFile.writeText(SaveSerializer.serialize(_state.value))
-            _state.update { it.copy(messageLog = (it.messageLog + "Game saved offline.").takeLast(6)) }
+            slotFile(slotNumber).writeText(SaveSerializer.serialize(_state.value))
+            _saveSlots.value = readSlotSummaries()
+            _state.update { it.copy(messageLog = (it.messageLog + "Saved to Slot $slotNumber.").takeLast(6)) }
+        }
+    }
+
+    fun loadFromSlot(slotNumber: Int = 1) {
+        val file = slotFile(slotNumber)
+        if (!file.exists()) return
+        SaveSerializer.deserialize(file.readText()).getOrNull()?.let { loaded ->
+            _state.value = GameEngine.revealAroundParty(loaded)
+        }
+    }
+
+    fun deleteSlot(slotNumber: Int) {
+        runCatching {
+            slotFile(slotNumber).delete()
+            _saveSlots.value = readSlotSummaries()
+        }
+    }
+
+    fun startNewExpedition() {
+        _state.value = createFreshExpedition(appContext)
+    }
+
+    private fun readSlotSummaries(): List<SaveSlotSummary> = (1..3).map { num ->
+        val file = slotFile(num)
+        if (!file.exists()) {
+            SaveSlotSummary(slotNumber = num, exists = false)
+        } else {
+            val parsed = runCatching { SaveSerializer.deserialize(file.readText()).getOrNull() }.getOrNull()
+            if (parsed != null) {
+                SaveSlotSummary(
+                    slotNumber = num,
+                    exists = true,
+                    floorName = parsed.currentLevel.name,
+                    partySize = parsed.champions.size,
+                    tick = parsed.tick
+                )
+            } else {
+                SaveSlotSummary(slotNumber = num, exists = false)
+            }
         }
     }
 
     private fun loadInitialState(app: Application): GameState {
-        if (saveFile.exists()) {
-            SaveSerializer.deserialize(saveFile.readText()).getOrNull()?.let { return it }
+        val slot1 = slotFile(1)
+        if (slot1.exists()) {
+            SaveSerializer.deserialize(slot1.readText()).getOrNull()?.let {
+                return GameEngine.revealAroundParty(it)
+            }
         }
+        return createFreshExpedition(app)
+    }
+
+    private fun createFreshExpedition(app: Application): GameState {
         val levelFiles = listOf(
             "dungeons/level_01_hall_of_echoes.json",
             "dungeons/level_02_whispering_crypts.json",
@@ -133,12 +186,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
         )
-        return GameState(
-            partyX = 1,
-            partyY = 1,
-            partyFacing = Direction.EAST,
-            champions = starterParty,
-            levels = loadedLevels
+        return GameEngine.revealAroundParty(
+            GameState(
+                partyX = 1,
+                partyY = 1,
+                partyFacing = Direction.EAST,
+                champions = starterParty,
+                levels = loadedLevels
+            )
         )
     }
 }

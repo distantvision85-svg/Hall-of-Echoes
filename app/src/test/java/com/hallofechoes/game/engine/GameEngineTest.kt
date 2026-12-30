@@ -265,4 +265,17 @@ class GameEngineTest {
         s = GameEngine.interactAhead(s)
         assertTrue(s.hasWon)
     }
+
+    @Test
+    fun automapRevealsVisitedTilesAndPersistsThroughSerialization() {
+        var s = GameEngine.revealAroundParty(testState())
+        assertTrue("1,1" in s.visitedTiles[0].orEmpty())
+        assertTrue("2,1" in s.visitedTiles[0].orEmpty())
+
+        s = GameEngine.moveParty(s, Direction.EAST)
+        assertTrue("3,1" in s.visitedTiles[0].orEmpty())
+
+        val restored = SaveSerializer.deserialize(SaveSerializer.serialize(s)).getOrThrow()
+        assertEquals(s.visitedTiles, restored.visitedTiles)
+    }
 }
