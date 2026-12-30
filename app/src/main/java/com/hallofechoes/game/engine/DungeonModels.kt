@@ -43,6 +43,9 @@ enum class TileType {
 }
 
 @Serializable
+enum class SoundEvent { STEP, DOOR, SWITCH, ATTACK, SPELL, HURT, PICKUP }
+
+@Serializable
 enum class DoorState { CLOSED, OPENING, OPEN, CLOSING }
 
 @Serializable
@@ -292,7 +295,7 @@ data class DungeonLevel(
 
 @Serializable
 data class GameState(
-    val schemaVersion: Int = 3,
+    val schemaVersion: Int = 4,
     val tick: Long = 0L,
     val currentLevelIndex: Int = 0,
     val partyX: Int = 1,
@@ -307,6 +310,8 @@ data class GameState(
     val levels: List<DungeonLevel> = emptyList(),
     val projectiles: List<Projectile> = emptyList(),
     val pendingEvents: List<PendingEvent> = emptyList(),
+    val lastSoundEvent: SoundEvent? = null,
+    val soundSeq: Long = 0L,
     val messageLog: List<String> = listOf("You awaken in the Hall of Echoes.")
 ) {
     val currentLevel: DungeonLevel get() = levels[currentLevelIndex]

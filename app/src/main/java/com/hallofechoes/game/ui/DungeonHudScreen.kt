@@ -15,6 +15,7 @@ import com.hallofechoes.game.engine.RuneMagic
 @Composable
 fun DungeonHudScreen(viewModel: GameViewModel) {
     val state by viewModel.state.collectAsState()
+    val isMuted by viewModel.isMuted.collectAsState()
     val nextRow = RuneMagic.nextRowFor(state.queuedRunes)
     var showCheatMenu by remember { mutableStateOf(false) }
     var inspectedChampIndex by remember { mutableStateOf<Int?>(null) }
@@ -144,7 +145,10 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
                 val badge = if (state.cheats.activeCount > 0) "(${state.cheats.activeCount})" else ""
                 Text("Cheats$badge", fontSize = 11.sp)
             }
-            OutlinedButton(onClick = { viewModel.saveGame() }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+            OutlinedButton(onClick = { viewModel.toggleMute() }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                Text(if (isMuted) "Mute" else "SFX", fontSize = 11.sp)
+            }
+            OutlinedButton(onClick = { viewModel.saveGame() }, contentPadding = PaddingValues(horizontal = 6.dp)) {
                 Text("Save", fontSize = 11.sp)
             }
         }

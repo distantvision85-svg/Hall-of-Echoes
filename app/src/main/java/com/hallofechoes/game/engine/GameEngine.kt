@@ -168,7 +168,7 @@ object GameEngine {
             if (c.isAlive && c.isOverburdened()) c.copy(stamina = (c.stamina - 3).coerceAtLeast(0)) else c
         }
 
-        var next = state.copy(partyX = targetX, partyY = targetY, champions = movedChamps, isSleeping = false)
+        var next = emitSound(state.copy(partyX = targetX, partyY = targetY, champions = movedChamps, isSleeping = false), SoundEvent.STEP)
 
         val plates = level.actuators.filter {
             it.x == targetX && it.y == targetY && it.trigger == ActuatorTrigger.PARTY_STEP
@@ -212,7 +212,7 @@ object GameEngine {
         // 0. Skeleton Key cheat: tapping any closed door opens it immediately
         val frontTile = level.tileAt(frontX, frontY)
         if (state.cheats.skeletonKey && frontTile.type == TileType.DOOR && frontTile.doorState != DoorState.OPEN) {
-            return appendLog(applyActuatorAction(state, ActuatorAction.OPEN_DOOR, frontX, frontY), "Skeleton Key unseals the gate.")
+            return appendLog(emitSound(applyActuatorAction(state, ActuatorAction.OPEN_DOOR, frontX, frontY), SoundEvent.DOOR), "Skeleton Key unseals the gate.")
         }
 
         // 1. Check Champion Mirror ahead
@@ -238,7 +238,7 @@ object GameEngine {
                     return appendLog(state, "It is locked. You need the right key.")
                 }
             }
-            return appendLog(triggerActuator(state, switch), "Click! Mechanism activated.")
+            return appendLog(emitSound(triggerActuator(state, switch), SoundEvent.SWITCH), "Click! Mechanism activated.")
         }
 
         // 3. Pick up first floor item at party tile
@@ -258,7 +258,7 @@ object GameEngine {
             )
             val newChamps = state.champions.toMutableList().apply { this[champIdx] = updatedChamp }
             return appendLog(
-                state.copy(levels = newLevels, champions = newChamps),
+                emitSound(state.copy(levels = newLevels, champions = newChamps), SoundEvent.PICKUP),
                 "${champ.name} picked up ${floorItem.item.name}."
             )
         }
@@ -294,7 +294,7 @@ object GameEngine {
             skillXp = caster.skillXp + (spell.school to ((caster.skillXp[spell.school] ?: 0L) + 60L * power * xpMult))
         )
         val champs = state.champions.toMutableList().apply { this[casterIdx] = updatedCaster }
-        var next = state.copy(champions = champs, queuedRunes = emptyList(), isSleeping = false)
+        var next = emitSound(state.copy(champions = champs, queuedRunes = emptyList(), isSleeping = false), SoundEvent.SPELL)
 
         next = when (spell.effect) {
             SpellEffect.LIGHT -> next.copy(
@@ -382,7 +382,7 @@ object GameEngine {
             this[state.currentLevelIndex] = level.copy(monsters = updatedMonsters)
         }
         val msg = if (newHp == 0) "${champ.name} slays ${monster.name} ($damage dmg)!" else "${champ.name} hits ${monster.name} for $damage."
-        return appendLog(state.copy(champions = champs, levels = newLevels, isSleeping = false), msg)
+        return appendLog(emitSound(state.copy(champions = champs, levels = newLevels, isSleeping = false), SoundEvent.ATTACK), msg)
     }
 
     private fun setSlot(champ: Champion, slot: EquipmentSlot, item: Item?): Champion = when (slot) {
@@ -515,7 +515,7 @@ object GameEngine {
                             val mitigated = (m.attackDamage - c.totalDefense() / 3).coerceAtLeast(1)
                             val updatedC = c.copy(hp = (c.hp - mitigated).coerceAtLeast(0))
                             champs = champs.toMutableList().apply { this[targetIdx] = updatedC }
-                            logState = appendLog(logState, "${m.name} strikes ${c.name} for $mitigated!")
+                            logState = appendLog(emitSound(logState, SoundEvent.HURT), "${m.name} strikes ${c.name} for $mitigated!")
                         }
                     }
                     m.copy(moveCooldownTicks = m.baseMoveInterval)
@@ -578,6 +578,9 @@ object GameEngine {
             magicalLightLevel = if (decayLight) state.magicalLightLevel - 1 else state.magicalLightLevel
         )
     }
+
+    private fun emitSound(state: GameState, event: SoundEvent): GameState =
+        state.copy(lastSoundEvent = event, soundSeq = state.soundSeq + 1L)
 
     private fun appendLog(state: GameState, message: String): GameState =
         state.copy(messageLog = (state.messageLog + message).takeLast(6))

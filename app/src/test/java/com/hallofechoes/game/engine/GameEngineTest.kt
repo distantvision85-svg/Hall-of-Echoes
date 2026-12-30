@@ -137,6 +137,19 @@ class GameEngineTest {
     }
 
     @Test
+    fun actionsEmitDeterministicSoundEvents() {
+        var s = GameEngine.moveParty(testState(), Direction.EAST)
+        assertEquals(SoundEvent.STEP, s.lastSoundEvent)
+        assertEquals(1L, s.soundSeq)
+
+        s = GameEngine.selectRune(s, "SOL")
+        s = GameEngine.selectRune(s, "IGN")
+        s = GameEngine.castQueuedSpell(s)
+        assertEquals(SoundEvent.SPELL, s.lastSoundEvent)
+        assertEquals(2L, s.soundSeq)
+    }
+
+    @Test
     fun saveSerializerRoundTripPreservesCheatsAndEquipment() {
         val original = GameEngine.equipFromBackpack(
             GameEngine.updateCheats(testState()) { it.copy(godMode = true, revealSecrets = true) },

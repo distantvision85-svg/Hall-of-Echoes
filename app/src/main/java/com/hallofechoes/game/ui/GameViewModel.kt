@@ -3,6 +3,7 @@ package com.hallofechoes.game.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.hallofechoes.game.audio.SoundEngine
 import com.hallofechoes.game.engine.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +19,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val json = Json { ignoreUnknownKeys = true }
     private val saveFile = File(application.filesDir, "hall_of_echoes_slot_01.json")
 
+    private val soundEngine = SoundEngine()
+    private var lastPlayedSoundSeq = 0L
+
+    private val _isMuted = MutableStateFlow(false)
+    val isMuted: StateFlow<Boolean> = _isMuted.asStateFlow()
+
     private val _state = MutableStateFlow(loadInitialState(application))
     val state: StateFlow<GameState> = _state.asStateFlow()
 
@@ -26,6 +33,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             while (isActive) {
                 delay(166L)
                 _state.update { GameEngine.stepTick(it) }
+            }
+        }
+        viewModelScope.launch {
+            _state.collect { s ->
+                if (s.soundSeq > lastPlayedSoundSeq) {
+                    lastPlayedSoundSeq = s.soundSeq
+                    s.lastSoundEvent?.let { soundEngine.play(it) }
+                }
             }
         }
     }
@@ -43,6 +58,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun castSpell() = _state.update { GameEngine.castQueuedSpell(it) }
     fun selectCaster(index: Int) = _state.update { it.copy(activeCasterIndex = index) }
     fun toggleSleep() = _state.update { GameEngine.toggleSleep(it) }
+    fun toggleMute() {
+        val next = !_isMuted.value
+        _isMuted.value = next
+        soundEngine.isMuted = next
+    }
 
     fun equipFromBackpack(champIndex: Int, backpackIndex: Int) =
         _state.update { GameEngine.equipFromBackpack(it, champIndex, backpackIndex) }
