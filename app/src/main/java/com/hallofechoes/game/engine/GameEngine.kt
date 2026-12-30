@@ -2,16 +2,19 @@ package com.hallofechoes.game.engine
 
 import kotlin.math.abs
 
-/**
- * Pure, deterministic 6 Hz simulation engine for Hall of Echoes.
- * Zero Android framework imports so all rules and cheats can be unit-tested on JVM.
- */
 object GameEngine {
 
     const val TICKS_PER_SECOND = 6
+    const val MAX_PARTY_SIZE = 4
 
     fun updateCheats(state: GameState, transform: (CheatConfig) -> CheatConfig): GameState =
         state.copy(cheats = transform(state.cheats))
+
+    fun toggleSleep(state: GameState): GameState {
+        val nextSleep = !state.isSleeping
+        val msg = if (nextSleep) "The party makes camp to recover." else "The party breaks camp."
+        return appendLog(state.copy(isSleeping = nextSleep), msg)
+    }
 
     fun restorePartyFull(state: GameState): GameState {
         val restored = state.champions.map { c ->
@@ -26,6 +29,99 @@ object GameEngine {
             )
         }
         return appendLog(state.copy(champions = restored), "Cheat: Party fully restored.")
+    }
+
+    fun equipFromBackpack(state: GameState, champIndex: Int, backpackIndex: Int): GameState {
+        val champ = state.champions.getOrNull(champIndex) ?: return state
+        val item = champ.backpack.getOrNull(backpackIndex) ?: return state
+        val slot = item.preferredSlot ?: when (item.category) {
+            ItemCategory.WEAPON -> EquipmentSlot.RIGHT_HAND
+            ItemCategory.TORCH -> EquipmentSlot.LEFT_HAND
+            ItemCategory.ARMOR -> EquipmentSlot.TORSO
+            else -> EquipmentSlot.RIGHT_HAND
+        }
+        val previous = champ.equippedItem(slot)
+        val newPack = champ.backpack.toMutableList().apply {
+            removeAt(backpackIndex)
+            if (previous != null) add(previous)
+        }
+        val updated = setSlot(champ, slot, item).copy(backpack = newPack)
+        val champs = state.champions.toMutableList().apply { this[champIndex] = updated }
+        return appendLog(state.copy(champions = champs), "${champ.name} equips ${item.name}.")
+    }
+
+    fun unequipToBackpack(state: GameState, champIndex: Int, slot: EquipmentSlot): GameState {
+        val champ = state.champions.getOrNull(champIndex) ?: return state
+        val item = champ.equippedItem(slot) ?: return state
+        val updated = setSlot(champ, slot, null).copy(backpack = champ.backpack + item)
+        val champs = state.champions.toMutableList().apply { this[champIndex] = updated }
+        return appendLog(state.copy(champions = champs), "${champ.name} stows ${item.name}.")
+    }
+
+    fun dropBackpackItem(state: GameState, champIndex: Int, backpackIndex: Int): GameState {
+        val champ = state.champions.getOrNull(champIndex) ?: return state
+        val item = champ.backpack.getOrNull(backpackIndex) ?: return state
+        val updatedChamp = champ.copy(backpack = champ.backpack.filterIndexed { i, _ -> i != backpackIndex })
+        val champs = state.champions.toMutableList().apply { this[champIndex] = updatedChamp }
+        val level = state.currentLevel
+        val newFloor = level.floorItems + FloorItem(item, state.partyX, state.partyY, SubTile.SW)
+        val newLevels = state.levels.toMutableList().apply {
+            this[state.currentLevelIndex] = level.copy(floorItems = newFloor)
+        }
+        return appendLog(
+            state.copy(champions = champs, levels = newLevels),
+            "${champ.name} drops ${item.name}."
+        )
+    }
+
+    fun consumeBackpackItem(state: GameState, champIndex: Int, backpackIndex: Int): GameState {
+        val champ = state.champions.getOrNull(champIndex) ?: return state
+        val item = champ.backpack.getOrNull(backpackIndex) ?: return state
+        if (item.category !in setOf(ItemCategory.FOOD, ItemCategory.WATER, ItemCategory.POTION)) {
+            return state
+        }
+        val nextFood = (champ.food + item.nutrition).coerceAtMost(1024)
+        val nextWater = (champ.water + item.hydration).coerceAtMost(1024)
+        val nextHp = (champ.hp + item.healAmount).coerceAtMost(champ.maxHp)
+        val nextWounds = if (item.healAmount >= 20) emptySet() else champ.wounds
+        val updated = champ.copy(
+            food = nextFood,
+            water = nextWater,
+            hp = nextHp,
+            wounds = nextWounds,
+            backpack = champ.backpack.filterIndexed { i, _ -> i != backpackIndex }
+        )
+        val champs = state.champions.toMutableList().apply { this[champIndex] = updated }
+        val verb = when (item.category) {
+            ItemCategory.FOOD -> "eats"
+            ItemCategory.WATER -> "drinks"
+            else -> "quaffs"
+        }
+        return appendLog(state.copy(champions = champs), "${champ.name} $verb ${item.name}.")
+    }
+
+    fun recruitMirrorChampion(state: GameState, mirrorId: String): GameState {
+        if (state.champions.size >= MAX_PARTY_SIZE) {
+            return appendLog(state, "Your party is already full (4 champions).")
+        }
+        val level = state.currentLevel
+        val mirror = level.mirrors.firstOrNull { it.id == mirrorId && !it.recruited } ?: return state
+        val updatedMirrors = level.mirrors.map { if (it.id == mirrorId) it.copy(recruited = true) else it }
+        val newLevels = state.levels.toMutableList().apply {
+            this[state.currentLevelIndex] = level.copy(mirrors = updatedMirrors)
+        }
+        return appendLog(
+            state.copy(champions = state.champions + mirror.champion, levels = newLevels),
+            "${mirror.champion.name} (${mirror.champion.title}) joins the party!"
+        )
+    }
+
+    fun facingMirror(state: GameState): ChampionMirror? {
+        val fx = state.partyX + state.partyFacing.dx
+        val fy = state.partyY + state.partyFacing.dy
+        return state.currentLevel.mirrors.firstOrNull {
+            !it.recruited && it.x == fx && it.y == fy && it.wallFacing == state.partyFacing.opposite()
+        }
     }
 
     fun stepTick(state: GameState): GameState {
@@ -67,7 +163,12 @@ object GameEngine {
             return appendLog(state, "A creature blocks your path.")
         }
 
-        var next = state.copy(partyX = targetX, partyY = targetY, isSleeping = false)
+        // Encumbrance stamina cost when overburdened (ignored if infiniteStamina is active)
+        val movedChamps = if (state.cheats.infiniteStamina) state.champions else state.champions.map { c ->
+            if (c.isAlive && c.isOverburdened()) c.copy(stamina = (c.stamina - 3).coerceAtLeast(0)) else c
+        }
+
+        var next = state.copy(partyX = targetX, partyY = targetY, champions = movedChamps, isSleeping = false)
 
         val plates = level.actuators.filter {
             it.x == targetX && it.y == targetY && it.trigger == ActuatorTrigger.PARTY_STEP
@@ -90,7 +191,10 @@ object GameEngine {
                 next = appendLog(next, "God Mode shields you from the pit trap!")
             } else {
                 val damaged = next.champions.map { c ->
-                    if (c.isAlive) c.copy(hp = (c.hp - 12).coerceAtLeast(0)) else c
+                    if (c.isAlive) c.copy(
+                        hp = (c.hp - 12).coerceAtLeast(0),
+                        wounds = c.wounds + BodyPart.FEET
+                    ) else c
                 }
                 next = next.copy(champions = damaged)
                 next = appendLog(next, "The party tumbles into a pit!")
@@ -111,7 +215,13 @@ object GameEngine {
             return appendLog(applyActuatorAction(state, ActuatorAction.OPEN_DOOR, frontX, frontY), "Skeleton Key unseals the gate.")
         }
 
-        // 1. Check wall switch or keyhole on the tile ahead facing the party
+        // 1. Check Champion Mirror ahead
+        val mirror = facingMirror(state)
+        if (mirror != null) {
+            return recruitMirrorChampion(state, mirror.id)
+        }
+
+        // 2. Check wall switch or keyhole on the tile ahead facing the party
         val switch = level.actuators.firstOrNull { act ->
             act.x == frontX && act.y == frontY &&
                 (act.trigger == ActuatorTrigger.WALL_SWITCH || act.trigger == ActuatorTrigger.KEYHOLE) &&
@@ -131,15 +241,15 @@ object GameEngine {
             return appendLog(triggerActuator(state, switch), "Click! Mechanism activated.")
         }
 
-        // 2. Pick up first floor item at party tile
+        // 3. Pick up first floor item at party tile
         val itemIdx = level.floorItems.indexOfFirst { it.x == state.partyX && it.y == state.partyY }
         if (itemIdx >= 0 && state.champions.isNotEmpty()) {
             val floorItem = level.floorItems[itemIdx]
             val champIdx = state.activeCasterIndex.coerceIn(0, state.champions.lastIndex)
             val champ = state.champions[champIdx]
             val updatedChamp = when {
-                champ.rightHand == null -> champ.copy(rightHand = floorItem.item)
-                champ.leftHand == null -> champ.copy(leftHand = floorItem.item)
+                champ.rightHand == null && floorItem.item.category == ItemCategory.WEAPON -> champ.copy(rightHand = floorItem.item)
+                champ.leftHand == null && floorItem.item.category == ItemCategory.TORCH -> champ.copy(leftHand = floorItem.item)
                 else -> champ.copy(backpack = champ.backpack + floorItem.item)
             }
             val newLevels = state.levels.toMutableList()
@@ -184,7 +294,7 @@ object GameEngine {
             skillXp = caster.skillXp + (spell.school to ((caster.skillXp[spell.school] ?: 0L) + 60L * power * xpMult))
         )
         val champs = state.champions.toMutableList().apply { this[casterIdx] = updatedCaster }
-        var next = state.copy(champions = champs, queuedRunes = emptyList())
+        var next = state.copy(champions = champs, queuedRunes = emptyList(), isSleeping = false)
 
         next = when (spell.effect) {
             SpellEffect.LIGHT -> next.copy(
@@ -208,7 +318,10 @@ object GameEngine {
 
             SpellEffect.HEAL_POTION -> {
                 val healed = next.champions.map { c ->
-                    if (c.isAlive) c.copy(hp = (c.hp + 15 * power).coerceAtMost(c.maxHp)) else c
+                    if (c.isAlive) c.copy(
+                        hp = (c.hp + 15 * power).coerceAtMost(c.maxHp),
+                        wounds = if (power >= 2) emptySet() else c.wounds
+                    ) else c
                 }
                 appendLog(next.copy(champions = healed), "${caster.name} invokes ${spell.name}.")
             }
@@ -251,11 +364,12 @@ object GameEngine {
         val champs = state.champions.toMutableList().apply { this[championIndex] = updatedChamp }
 
         if (targetIdx < 0) {
-            return appendLog(state.copy(champions = champs), "${champ.name} swings at the air.")
+            return appendLog(state.copy(champions = champs, isSleeping = false), "${champ.name} swings at the air.")
         }
 
         val weaponBonus = champ.rightHand?.attackPower ?: 4
-        val damage = (weaponBonus + champ.strength / 6 + champ.skillLevel(SkillClass.FIGHTER) * 3).coerceAtLeast(3)
+        val woundPenalty = if (BodyPart.HANDS in champ.wounds) 3 else 0
+        val damage = (weaponBonus + champ.strength / 6 + champ.skillLevel(SkillClass.FIGHTER) * 3 - woundPenalty).coerceAtLeast(2)
         val monster = level.monsters[targetIdx]
         val newHp = (monster.hp - damage).coerceAtLeast(0)
         val updatedMonsters = level.monsters.toMutableList()
@@ -268,7 +382,16 @@ object GameEngine {
             this[state.currentLevelIndex] = level.copy(monsters = updatedMonsters)
         }
         val msg = if (newHp == 0) "${champ.name} slays ${monster.name} ($damage dmg)!" else "${champ.name} hits ${monster.name} for $damage."
-        return appendLog(state.copy(champions = champs, levels = newLevels), msg)
+        return appendLog(state.copy(champions = champs, levels = newLevels, isSleeping = false), msg)
+    }
+
+    private fun setSlot(champ: Champion, slot: EquipmentSlot, item: Item?): Champion = when (slot) {
+        EquipmentSlot.HEAD -> champ.copy(headArmor = item)
+        EquipmentSlot.TORSO -> champ.copy(torsoArmor = item)
+        EquipmentSlot.LEGS -> champ.copy(legsArmor = item)
+        EquipmentSlot.FEET -> champ.copy(feetArmor = item)
+        EquipmentSlot.LEFT_HAND -> champ.copy(leftHand = item)
+        EquipmentSlot.RIGHT_HAND -> champ.copy(rightHand = item)
     }
 
     private fun triggerActuator(state: GameState, actuator: Actuator): GameState {
@@ -374,6 +497,7 @@ object GameEngine {
         if (level.monsters.isEmpty()) return state
         var champs = state.champions
         var logState = state
+        var wokeUp = false
 
         val updatedMonsters = level.monsters.map { m ->
             if (m.moveCooldownTicks > 0) {
@@ -384,12 +508,14 @@ object GameEngine {
                     val targetIdx = champs.indexOfFirst { it.isAlive }
                     if (targetIdx >= 0) {
                         val c = champs[targetIdx]
+                        wokeUp = true
                         if (state.cheats.godMode) {
                             logState = appendLog(logState, "${m.name} strikes ${c.name}, blocked by God Mode!")
                         } else {
-                            val updatedC = c.copy(hp = (c.hp - m.attackDamage).coerceAtLeast(0))
+                            val mitigated = (m.attackDamage - c.totalDefense() / 3).coerceAtLeast(1)
+                            val updatedC = c.copy(hp = (c.hp - mitigated).coerceAtLeast(0))
                             champs = champs.toMutableList().apply { this[targetIdx] = updatedC }
-                            logState = appendLog(logState, "${m.name} strikes ${c.name} for ${m.attackDamage}!")
+                            logState = appendLog(logState, "${m.name} strikes ${c.name} for $mitigated!")
                         }
                     }
                     m.copy(moveCooldownTicks = m.baseMoveInterval)
@@ -415,7 +541,11 @@ object GameEngine {
         val newLevels = logState.levels.toMutableList().apply {
             this[logState.currentLevelIndex] = level.copy(monsters = updatedMonsters)
         }
-        return logState.copy(champions = champs, levels = newLevels)
+        return logState.copy(
+            champions = champs,
+            levels = newLevels,
+            isSleeping = if (wokeUp) false else logState.isSleeping
+        )
     }
 
     private fun advanceChampions(state: GameState, tick: Long): GameState {
@@ -429,10 +559,10 @@ object GameEngine {
                 val nextFood = if (decaySurvival) (c.food - 1).coerceAtLeast(0) else c.food
                 val nextWater = if (decaySurvival) (c.water - 1).coerceAtLeast(0) else c.water
                 val nextMana = if (state.cheats.infiniteMana) c.maxMana
-                    else if (regenMana) (c.mana + if (state.isSleeping) 3 else 1).coerceAtMost(c.maxMana) else c.mana
+                    else if (regenMana) (c.mana + if (state.isSleeping) 4 else 1).coerceAtMost(c.maxMana) else c.mana
                 val nextStam = if (state.cheats.infiniteStamina) c.maxStamina
-                    else if (regenMana) (c.stamina + if (state.isSleeping) 6 else 2).coerceAtMost(c.maxStamina) else c.stamina
-                val nextHp = if (regenMana && state.isSleeping) (c.hp + 2).coerceAtMost(c.maxHp) else c.hp
+                    else if (regenMana) (c.stamina + if (state.isSleeping) 8 else 2).coerceAtMost(c.maxStamina) else c.stamina
+                val nextHp = if (regenMana && state.isSleeping) (c.hp + 3).coerceAtMost(c.maxHp) else c.hp
                 c.copy(
                     actionCooldownTicks = cd,
                     food = nextFood,

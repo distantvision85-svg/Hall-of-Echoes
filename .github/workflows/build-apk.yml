@@ -32,6 +32,16 @@ jobs:
       - name: Android Lint
         run: gradle lintGithubDebug --no-daemon
 
+      - name: Assemble Downloadable Debug APK
+        run: gradle assembleGithubDebug --no-daemon
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hall-of-echoes-debug-apk
+          path: app/build/outputs/apk/github/debug/*.apk
+          retention-days: 14
+
       - name: Assemble GitHub Release APK
         run: gradle assembleGithubRelease --no-daemon
 

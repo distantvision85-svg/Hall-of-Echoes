@@ -38,7 +38,8 @@ enum class TileType {
     STAIRS_UP,
     STAIRS_DOWN,
     TELEPORTER,
-    ILLUSORY_WALL
+    ILLUSORY_WALL,
+    MIRROR
 }
 
 @Serializable
@@ -81,7 +82,7 @@ data class DungeonTile(
     val y: Int,
     val type: TileType = TileType.WALL,
     val doorState: DoorState = DoorState.CLOSED,
-    val doorProgress: Int = 0, // 0 = closed, 4 = fully open
+    val doorProgress: Int = 0,
     val pitOpen: Boolean = true,
     val illusoryVisible: Boolean = true,
     val teleportDestX: Int? = null,
@@ -90,7 +91,7 @@ data class DungeonTile(
     val hasTorchSconce: Boolean = false
 ) {
     fun isPassable(): Boolean = when (type) {
-        TileType.WALL -> false
+        TileType.WALL, TileType.MIRROR -> false
         TileType.FLOOR, TileType.STAIRS_UP, TileType.STAIRS_DOWN, TileType.TELEPORTER, TileType.ILLUSORY_WALL -> true
         TileType.PIT -> true
         TileType.DOOR -> doorState == DoorState.OPEN || doorProgress >= 3
@@ -102,6 +103,9 @@ enum class SkillClass { FIGHTER, NINJA, PRIEST, WIZARD }
 
 @Serializable
 enum class BodyPart { HEAD, TORSO, HANDS, LEGS, FEET }
+
+@Serializable
+enum class EquipmentSlot { HEAD, TORSO, LEGS, FEET, LEFT_HAND, RIGHT_HAND }
 
 @Serializable
 enum class ItemCategory { WEAPON, ARMOR, POTION, FOOD, WATER, TORCH, KEY, FLASK, MISC }
@@ -117,7 +121,8 @@ data class Item(
     val nutrition: Int = 0,
     val hydration: Int = 0,
     val lightCharge: Int = 0,
-    val healAmount: Int = 0
+    val healAmount: Int = 0,
+    val preferredSlot: EquipmentSlot? = null
 )
 
 @Serializable
@@ -126,6 +131,16 @@ data class FloorItem(
     val x: Int,
     val y: Int,
     val subTile: SubTile = SubTile.NW
+)
+
+@Serializable
+data class ChampionMirror(
+    val id: String,
+    val x: Int,
+    val y: Int,
+    val wallFacing: Direction,
+    val champion: Champion,
+    val recruited: Boolean = false
 )
 
 @Serializable
@@ -139,8 +154,8 @@ data class Champion(
     val maxStamina: Int,
     val mana: Int,
     val maxMana: Int,
-    val food: Int = 1000,   // 0..1024
-    val water: Int = 1000,  // 0..1024
+    val food: Int = 1000,
+    val water: Int = 1000,
     val strength: Int = 45,
     val dexterity: Int = 45,
     val wisdom: Int = 40,
@@ -152,6 +167,10 @@ data class Champion(
         SkillClass.WIZARD to 0L
     ),
     val wounds: Set<BodyPart> = emptySet(),
+    val headArmor: Item? = null,
+    val torsoArmor: Item? = null,
+    val legsArmor: Item? = null,
+    val feetArmor: Item? = null,
     val leftHand: Item? = null,
     val rightHand: Item? = null,
     val backpack: List<Item> = emptyList(),
@@ -170,8 +189,29 @@ data class Champion(
         return level
     }
 
-    fun totalLoadKg(): Float =
-        (leftHand?.weightKg ?: 0f) + (rightHand?.weightKg ?: 0f) + backpack.sumOf { it.weightKg.toDouble() }.toFloat()
+    fun equippedItem(slot: EquipmentSlot): Item? = when (slot) {
+        EquipmentSlot.HEAD -> headArmor
+        EquipmentSlot.TORSO -> torsoArmor
+        EquipmentSlot.LEGS -> legsArmor
+        EquipmentSlot.FEET -> feetArmor
+        EquipmentSlot.LEFT_HAND -> leftHand
+        EquipmentSlot.RIGHT_HAND -> rightHand
+    }
+
+    fun totalDefense(): Int =
+        listOfNotNull(headArmor, torsoArmor, legsArmor, feetArmor, leftHand, rightHand)
+            .sumOf { it.defensePower }
+
+    fun maxCarryKg(): Float = (strength * 0.85f).coerceAtLeast(25f)
+
+    fun totalLoadKg(): Float {
+        val worn = listOfNotNull(headArmor, torsoArmor, legsArmor, feetArmor, leftHand, rightHand)
+            .sumOf { it.weightKg.toDouble() }
+        val pack = backpack.sumOf { it.weightKg.toDouble() }
+        return (worn + pack).toFloat()
+    }
+
+    fun isOverburdened(): Boolean = totalLoadKg() > maxCarryKg()
 }
 
 @Serializable
@@ -211,21 +251,17 @@ data class PendingEvent(
     val targetY: Int
 )
 
-/**
- * Classic retro cheat / enhancement toggles, persisted with the save state.
- * Every flag is actively enforced by GameEngine and DungeonViewport.
- */
 @Serializable
 data class CheatConfig(
-    val godMode: Boolean = false,           // Zero damage from monsters and pit traps
-    val infiniteMana: Boolean = false,      // Spells cost 0 mana
-    val infiniteStamina: Boolean = false,   // Actions cost 0 stamina
-    val noSurvivalDecay: Boolean = false,   // Food and water never drain
-    val fullBright: Boolean = false,        // Eternal maximum torchlight
-    val rapidAttack: Boolean = false,       // Zero weapon swing cooldown
-    val boostedXp: Boolean = false,         // 5x skill-by-use XP multiplier
-    val skeletonKey: Boolean = false,       // Bypass keyholes and open closed doors on tap
-    val revealSecrets: Boolean = false      // Highlight illusory walls and hidden traps
+    val godMode: Boolean = false,
+    val infiniteMana: Boolean = false,
+    val infiniteStamina: Boolean = false,
+    val noSurvivalDecay: Boolean = false,
+    val fullBright: Boolean = false,
+    val rapidAttack: Boolean = false,
+    val boostedXp: Boolean = false,
+    val skeletonKey: Boolean = false,
+    val revealSecrets: Boolean = false
 ) {
     val activeCount: Int
         get() = listOf(
@@ -243,7 +279,8 @@ data class DungeonLevel(
     val tiles: List<DungeonTile>,
     val actuators: List<Actuator> = emptyList(),
     val floorItems: List<FloorItem> = emptyList(),
-    val monsters: List<Monster> = emptyList()
+    val monsters: List<Monster> = emptyList(),
+    val mirrors: List<ChampionMirror> = emptyList()
 ) {
     fun tileAt(x: Int, y: Int): DungeonTile {
         if (x !in 0 until width || y !in 0 until height) {
@@ -255,7 +292,7 @@ data class DungeonLevel(
 
 @Serializable
 data class GameState(
-    val schemaVersion: Int = 2,
+    val schemaVersion: Int = 3,
     val tick: Long = 0L,
     val currentLevelIndex: Int = 0,
     val partyX: Int = 1,

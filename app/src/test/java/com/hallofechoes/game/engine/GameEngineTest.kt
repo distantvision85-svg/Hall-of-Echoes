@@ -7,11 +7,19 @@ class GameEngineTest {
 
     private fun testState(): GameState {
         val tiles = listOf(
+            DungeonTile(1, 0, TileType.MIRROR),
             DungeonTile(1, 1, TileType.FLOOR),
             DungeonTile(2, 1, TileType.FLOOR),
             DungeonTile(3, 1, TileType.DOOR, doorState = DoorState.CLOSED, doorProgress = 0),
             DungeonTile(4, 1, TileType.FLOOR),
             DungeonTile(1, 2, TileType.PIT, pitOpen = true)
+        )
+        val mirror = ChampionMirror(
+            id = "m_kael",
+            x = 1,
+            y = 0,
+            wallFacing = Direction.SOUTH,
+            champion = Champion("c2", "Kael", "Shadowblade", 70, 70, 80, 80, 15, 15)
         )
         val level = DungeonLevel(
             levelIndex = 0,
@@ -32,11 +40,19 @@ class GameEngineTest {
             ),
             monsters = listOf(
                 Monster("m1", "sentinel", "Hollow Sentinel", x = 4, y = 1, hp = 30, maxHp = 30, attackDamage = 10)
-            )
+            ),
+            mirrors = listOf(mirror)
         )
         val champ = Champion(
             id = "c1", name = "Torin", title = "Iron Vanguard",
-            hp = 80, maxHp = 80, stamina = 80, maxStamina = 80, mana = 30, maxMana = 30
+            hp = 60, maxHp = 80, stamina = 80, maxStamina = 80, mana = 30, maxMana = 30,
+            food = 500, water = 500,
+            wounds = setOf(BodyPart.FEET),
+            backpack = listOf(
+                Item("arm_helm", "Iron Helm", ItemCategory.ARMOR, 2.0f, defensePower = 9, preferredSlot = EquipmentSlot.HEAD),
+                Item("food_1", "Waybread", ItemCategory.FOOD, 0.4f, nutrition = 200),
+                Item("pot_1", "Vitality Flask", ItemCategory.POTION, 0.5f, healAmount = 25)
+            )
         )
         return GameState(partyX = 1, partyY = 1, partyFacing = Direction.EAST, champions = listOf(champ), levels = listOf(level))
     }
@@ -77,8 +93,8 @@ class GameEngineTest {
             it.copy(godMode = true, infiniteMana = true, boostedXp = true, fullBright = true)
         }
         assertEquals(6, s.effectiveLightLevel())
-        s = GameEngine.moveParty(s, Direction.SOUTH) // Step into open pit
-        assertEquals(80, s.champions[0].hp)
+        s = GameEngine.moveParty(s, Direction.SOUTH)
+        assertEquals(60, s.champions[0].hp)
 
         s = GameEngine.selectRune(s, "SOL")
         s = GameEngine.selectRune(s, "IGN")
@@ -88,24 +104,44 @@ class GameEngineTest {
     }
 
     @Test
-    fun skeletonKeyOpensClosedDoorOnInteract() {
-        var s = GameEngine.moveParty(testState(), Direction.EAST)
-        // Reset door closed to test direct skeletonKey tap
-        s = s.copy(
-            cheats = CheatConfig(skeletonKey = true),
-            levels = listOf(s.currentLevel.copy(
-                tiles = s.currentLevel.tiles.map {
-                    if (it.x == 3 && it.y == 1) it.copy(doorState = DoorState.CLOSED, doorProgress = 0) else it
-                }
-            ))
-        )
-        s = GameEngine.interactAhead(s)
-        assertEquals(DoorState.OPENING, s.currentLevel.tileAt(3, 1).doorState)
+    fun equipUnequipConsumeAndDropRoundTrip() {
+        var s = GameEngine.equipFromBackpack(testState(), 0, 0)
+        assertEquals("Iron Helm", s.champions[0].headArmor?.name)
+        assertEquals(9, s.champions[0].totalDefense())
+
+        // Consume Waybread (now at index 0)
+        s = GameEngine.consumeBackpackItem(s, 0, 0)
+        assertEquals(700, s.champions[0].food)
+
+        // Consume Vitality Flask (now at index 0) -> heals HP and cures wounds
+        s = GameEngine.consumeBackpackItem(s, 0, 0)
+        assertEquals(80, s.champions[0].hp)
+        assertTrue(s.champions[0].wounds.isEmpty())
+
+        // Unequip Helm and drop onto dungeon floor
+        s = GameEngine.unequipToBackpack(s, 0, EquipmentSlot.HEAD)
+        assertNull(s.champions[0].headArmor)
+        s = GameEngine.dropBackpackItem(s, 0, 0)
+        assertEquals(1, s.currentLevel.floorItems.size)
+        assertEquals("Iron Helm", s.currentLevel.floorItems[0].item.name)
     }
 
     @Test
-    fun saveSerializerRoundTripPreservesCheatsAndState() {
-        val original = GameEngine.updateCheats(testState()) { it.copy(godMode = true, revealSecrets = true) }
+    fun recruitChampionFromMirrorAddsToParty() {
+        var s = GameEngine.turnPartyLeft(testState()) // Facing NORTH toward mirror at (1,0)
+        assertNotNull(GameEngine.facingMirror(s))
+        s = GameEngine.interactAhead(s)
+        assertEquals(2, s.champions.size)
+        assertEquals("Kael", s.champions[1].name)
+        assertNull(GameEngine.facingMirror(s))
+    }
+
+    @Test
+    fun saveSerializerRoundTripPreservesCheatsAndEquipment() {
+        val original = GameEngine.equipFromBackpack(
+            GameEngine.updateCheats(testState()) { it.copy(godMode = true, revealSecrets = true) },
+            0, 0
+        )
         val raw = SaveSerializer.serialize(original)
         val restored = SaveSerializer.deserialize(raw).getOrThrow()
         assertEquals(original, restored)

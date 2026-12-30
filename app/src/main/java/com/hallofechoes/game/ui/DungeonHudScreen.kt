@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hallofechoes.game.engine.GameEngine
 import com.hallofechoes.game.engine.RuneMagic
 
 @Composable
@@ -16,6 +17,7 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
     val state by viewModel.state.collectAsState()
     val nextRow = RuneMagic.nextRowFor(state.queuedRunes)
     var showCheatMenu by remember { mutableStateOf(false) }
+    var inspectedChampIndex by remember { mutableStateOf<Int?>(null) }
 
     if (showCheatMenu) {
         CheatMenuDialog(
@@ -26,6 +28,21 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
         )
     }
 
+    inspectedChampIndex?.let { idx ->
+        state.champions.getOrNull(idx)?.let { champ ->
+            ChampionInventoryDialog(
+                champion = champ,
+                onEquip = { viewModel.equipFromBackpack(idx, it) },
+                onUnequip = { viewModel.unequipToBackpack(idx, it) },
+                onConsume = { viewModel.consumeBackpackItem(idx, it) },
+                onDrop = { viewModel.dropBackpackItem(idx, it) },
+                onDismiss = { inspectedChampIndex = null }
+            )
+        }
+    }
+
+    val mirrorAhead = GameEngine.facingMirror(state)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -33,10 +50,10 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // 1. Top Party Status Strip
+        // 1. Top Party Status Strip (supports up to 4 champions)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             state.champions.forEachIndexed { idx, champ ->
                 val isSelected = idx == state.activeCasterIndex
@@ -47,16 +64,21 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
                         containerColor = if (isSelected) Color(0xFF28354A) else Color(0xFF1E2028)
                     )
                 ) {
-                    Column(Modifier.padding(8.dp)) {
-                        Text(champ.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("HP ${champ.hp}/${champ.maxHp}", color = Color(0xFFFF6B6B), fontSize = 11.sp)
-                        Text("MP ${champ.mana}/${champ.maxMana}", color = Color(0xFF6BB5FF), fontSize = 11.sp)
-                        Button(
-                            onClick = { viewModel.attack(idx) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            modifier = Modifier.padding(top = 4.dp)
-                        ) {
-                            Text("Strike", fontSize = 11.sp)
+                    Column(Modifier.padding(6.dp)) {
+                        Text(champ.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                        Text("HP ${champ.hp}/${champ.maxHp}", color = Color(0xFFFF6B6B), fontSize = 10.sp)
+                        Text("MP ${champ.mana}/${champ.maxMana}", color = Color(0xFF6BB5FF), fontSize = 10.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                            Button(
+                                onClick = { viewModel.attack(idx) },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                modifier = Modifier.height(26.dp)
+                            ) { Text("Hit", fontSize = 10.sp) }
+                            OutlinedButton(
+                                onClick = { inspectedChampIndex = idx },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                modifier = Modifier.height(26.dp)
+                            ) { Text("Bag", fontSize = 10.sp) }
                         }
                     }
                 }
@@ -65,6 +87,16 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
 
         // 2. First-Person 2.5D Viewport
         DungeonViewport(state = state, onInteract = { viewModel.interact() })
+
+        // Mirror recruitment prompt if facing an unrecruited Champion Mirror
+        if (mirrorAhead != null) {
+            Button(
+                onClick = { viewModel.interact() },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Awaken Echo: ${mirrorAhead.champion.name} (${mirrorAhead.champion.title})")
+            }
+        }
 
         // 3. Message Log
         Text(
@@ -92,21 +124,29 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Button(
                 onClick = { viewModel.castSpell() },
                 enabled = state.queuedRunes.size >= 2,
+                contentPadding = PaddingValues(horizontal = 8.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Cast: ${state.queuedRunes.joinToString(" ").ifEmpty { "Runes" }}", fontSize = 12.sp)
+                Text("Cast: ${state.queuedRunes.joinToString(" ").ifEmpty { "Runes" }}", fontSize = 11.sp)
             }
-            OutlinedButton(onClick = { viewModel.clearRunes() }) { Text("Clear", fontSize = 12.sp) }
-            OutlinedButton(onClick = { showCheatMenu = true }) {
-                val badge = if (state.cheats.activeCount > 0) " (${state.cheats.activeCount})" else ""
-                Text("Cheats$badge", fontSize = 12.sp)
+            OutlinedButton(onClick = { viewModel.clearRunes() }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text("Clr", fontSize = 11.sp)
             }
-            OutlinedButton(onClick = { viewModel.saveGame() }) { Text("Save", fontSize = 12.sp) }
+            OutlinedButton(onClick = { viewModel.toggleSleep() }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text(if (state.isSleeping) "Wake" else "Camp", fontSize = 11.sp)
+            }
+            OutlinedButton(onClick = { showCheatMenu = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                val badge = if (state.cheats.activeCount > 0) "(${state.cheats.activeCount})" else ""
+                Text("Cheats$badge", fontSize = 11.sp)
+            }
+            OutlinedButton(onClick = { viewModel.saveGame() }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text("Save", fontSize = 11.sp)
+            }
         }
 
         // 5. Classic 6-Button Movement Pad

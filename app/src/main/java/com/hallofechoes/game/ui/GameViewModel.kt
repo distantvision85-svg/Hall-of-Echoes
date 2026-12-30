@@ -42,6 +42,19 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun clearRunes() = _state.update { GameEngine.clearRunes(it) }
     fun castSpell() = _state.update { GameEngine.castQueuedSpell(it) }
     fun selectCaster(index: Int) = _state.update { it.copy(activeCasterIndex = index) }
+    fun toggleSleep() = _state.update { GameEngine.toggleSleep(it) }
+
+    fun equipFromBackpack(champIndex: Int, backpackIndex: Int) =
+        _state.update { GameEngine.equipFromBackpack(it, champIndex, backpackIndex) }
+
+    fun unequipToBackpack(champIndex: Int, slot: EquipmentSlot) =
+        _state.update { GameEngine.unequipToBackpack(it, champIndex, slot) }
+
+    fun consumeBackpackItem(champIndex: Int, backpackIndex: Int) =
+        _state.update { GameEngine.consumeBackpackItem(it, champIndex, backpackIndex) }
+
+    fun dropBackpackItem(champIndex: Int, backpackIndex: Int) =
+        _state.update { GameEngine.dropBackpackItem(it, champIndex, backpackIndex) }
 
     fun updateCheats(transform: (CheatConfig) -> CheatConfig) =
         _state.update { GameEngine.updateCheats(it, transform) }
@@ -68,14 +81,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 name = "Torin",
                 title = "Iron Vanguard",
                 hp = 90, maxHp = 90, stamina = 80, maxStamina = 80, mana = 12, maxMana = 12,
-                rightHand = Item("wpn_mace", "Runed Mace", ItemCategory.WEAPON, 2.5f, attackPower = 13)
+                torsoArmor = Item("arm_leather", "Worn Jerkin", ItemCategory.ARMOR, 3.0f, defensePower = 6, preferredSlot = EquipmentSlot.TORSO),
+                rightHand = Item("wpn_mace", "Runed Mace", ItemCategory.WEAPON, 2.5f, attackPower = 13, preferredSlot = EquipmentSlot.RIGHT_HAND),
+                backpack = listOf(
+                    Item("food_bread", "Waybread", ItemCategory.FOOD, 0.4f, nutrition = 240),
+                    Item("water_skin", "Waterskin", ItemCategory.WATER, 0.6f, hydration = 300)
+                )
             ),
             Champion(
                 id = "echo_2",
                 name = "Lyra",
                 title = "Arcane Seer",
                 hp = 58, maxHp = 58, stamina = 65, maxStamina = 65, mana = 48, maxMana = 48,
-                leftHand = Item("torch_1", "Echo Torch", ItemCategory.TORCH, 1.0f, lightCharge = 100)
+                leftHand = Item("torch_1", "Echo Torch", ItemCategory.TORCH, 1.0f, lightCharge = 100, preferredSlot = EquipmentSlot.LEFT_HAND),
+                backpack = listOf(
+                    Item("pot_heal", "Vitality Flask", ItemCategory.POTION, 0.5f, healAmount = 35)
+                )
             )
         )
         return GameState(

@@ -38,7 +38,8 @@ fun DungeonViewport(
     ) {
         val w = size.width
         val h = size.height
-        val lightFactor = (0.28f + state.effectiveLightLevel() * 0.12f).coerceIn(0.2f, 1.0f)
+        val baseLight = (0.28f + state.effectiveLightLevel() * 0.12f).coerceIn(0.2f, 1.0f)
+        val lightFactor = if (state.isSleeping) baseLight * 0.35f else baseLight
 
         drawRect(
             color = Color(0xFF1A1B20).copy(alpha = lightFactor),
@@ -125,6 +126,18 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCenterTile(
     revealSecrets: Boolean
 ) {
     when (tile.type) {
+        TileType.MIRROR -> {
+            drawRect(
+                color = Color(0xFF6B6E78).copy(alpha = shade),
+                topLeft = Offset(left, top),
+                size = Size(width, height)
+            )
+            drawRect(
+                color = Color(0xFF88D4F5).copy(alpha = shade * 0.85f),
+                topLeft = Offset(left + width * 0.25f, top + height * 0.14f),
+                size = Size(width * 0.5f, height * 0.55f)
+            )
+        }
         TileType.WALL -> {
             drawRect(
                 color = Color(0xFF6B6E78).copy(alpha = shade),

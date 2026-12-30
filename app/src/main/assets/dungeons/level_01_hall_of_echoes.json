@@ -12,12 +12,12 @@
     {
       "x": 1,
       "y": 0,
-      "type": "WALL"
+      "type": "MIRROR"
     },
     {
       "x": 2,
       "y": 0,
-      "type": "WALL"
+      "type": "MIRROR"
     },
     {
       "x": 3,
@@ -299,6 +299,69 @@
       "maxHp": 45,
       "attackDamage": 9,
       "baseMoveInterval": 8
+    }
+  ],
+  "mirrors": [
+    {
+      "id": "mirror_kael",
+      "x": 1,
+      "y": 0,
+      "wallFacing": "SOUTH",
+      "recruited": false,
+      "champion": {
+        "id": "echo_3",
+        "name": "Kael",
+        "title": "Shadowblade",
+        "hp": 72,
+        "maxHp": 72,
+        "stamina": 90,
+        "maxStamina": 90,
+        "mana": 18,
+        "maxMana": 18,
+        "strength": 42,
+        "dexterity": 58,
+        "wisdom": 38,
+        "vitality": 44,
+        "rightHand": {
+          "id": "wpn_dirk",
+          "name": "Silent Dirk",
+          "category": "WEAPON",
+          "weightKg": 1.1,
+          "attackPower": 11,
+          "preferredSlot": "RIGHT_HAND"
+        }
+      }
+    },
+    {
+      "id": "mirror_mira",
+      "x": 2,
+      "y": 0,
+      "wallFacing": "SOUTH",
+      "recruited": false,
+      "champion": {
+        "id": "echo_4",
+        "name": "Mira",
+        "title": "Dawnkeeper",
+        "hp": 64,
+        "maxHp": 64,
+        "stamina": 70,
+        "maxStamina": 70,
+        "mana": 54,
+        "maxMana": 54,
+        "strength": 36,
+        "dexterity": 44,
+        "wisdom": 56,
+        "vitality": 48,
+        "backpack": [
+          {
+            "id": "pot_dawn",
+            "name": "Dawn Vial",
+            "category": "POTION",
+            "weightKg": 0.4,
+            "healAmount": 40
+          }
+        ]
+      }
     }
   ]
 }
