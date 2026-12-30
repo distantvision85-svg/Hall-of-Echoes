@@ -1,0 +1,304 @@
+{
+  "levelIndex": 0,
+  "name": "Level 1: Hall of Echoes",
+  "width": 8,
+  "height": 6,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "type": "DOOR",
+      "doorState": "CLOSED",
+      "doorProgress": 0
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "type": "STAIRS_DOWN"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "type": "ILLUSORY_WALL",
+      "illusoryVisible": true
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "type": "PIT",
+      "pitOpen": true
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 7,
+      "y": 5,
+      "type": "WALL"
+    }
+  ],
+  "actuators": [
+    {
+      "id": "plate_entry_door",
+      "x": 2,
+      "y": 1,
+      "trigger": "PARTY_STEP",
+      "action": "OPEN_DOOR",
+      "targetX": 3,
+      "targetY": 1,
+      "delayTicks": 0
+    },
+    {
+      "id": "switch_close_pit",
+      "x": 2,
+      "y": 2,
+      "wallFacing": "SOUTH",
+      "trigger": "WALL_SWITCH",
+      "action": "TOGGLE_PIT",
+      "targetX": 3,
+      "targetY": 3,
+      "delayTicks": 0
+    }
+  ],
+  "floorItems": [
+    {
+      "item": {
+        "id": "wpn_echo_blade",
+        "name": "Echo Falchion",
+        "category": "WEAPON",
+        "weightKg": 3.2,
+        "attackPower": 18
+      },
+      "x": 1,
+      "y": 3,
+      "subTile": "NW"
+    }
+  ],
+  "monsters": [
+    {
+      "id": "mob_sentinel_1",
+      "kind": "sentinel",
+      "name": "Hollow Sentinel",
+      "x": 5,
+      "y": 1,
+      "subTile": "NE",
+      "facing": "WEST",
+      "hp": 45,
+      "maxHp": 45,
+      "attackDamage": 9,
+      "baseMoveInterval": 8
+    }
+  ]
+}

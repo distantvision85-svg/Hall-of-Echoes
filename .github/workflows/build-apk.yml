@@ -1,0 +1,39 @@
+name: Android CI & Release Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Validate Dungeon Assets
+        run: python3 scripts/validate_dungeon_assets.py
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Unit Tests
+        run: gradle testGithubDebugUnitTest --no-daemon
+
+      - name: Android Lint
+        run: gradle lintGithubDebug --no-daemon
+
+      - name: Assemble GitHub Release APK
+        run: gradle assembleGithubRelease --no-daemon
+
+      - name: Bundle Play Release AAB
+        run: gradle bundlePlayRelease --no-daemon
