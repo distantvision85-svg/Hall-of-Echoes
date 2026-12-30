@@ -125,6 +125,8 @@ data class Item(
     val hydration: Int = 0,
     val lightCharge: Int = 0,
     val healAmount: Int = 0,
+    val staminaRestore: Int = 0,
+    val manaRestore: Int = 0,
     val preferredSlot: EquipmentSlot? = null
 )
 
@@ -200,6 +202,11 @@ data class Champion(
         EquipmentSlot.LEFT_HAND -> leftHand
         EquipmentSlot.RIGHT_HAND -> rightHand
     }
+
+    fun hasEmptyFlask(): Boolean =
+        leftHand?.category == ItemCategory.FLASK ||
+            rightHand?.category == ItemCategory.FLASK ||
+            backpack.any { it.category == ItemCategory.FLASK }
 
     fun totalDefense(): Int =
         listOfNotNull(headArmor, torsoArmor, legsArmor, feetArmor, leftHand, rightHand)
@@ -295,7 +302,7 @@ data class DungeonLevel(
 
 @Serializable
 data class GameState(
-    val schemaVersion: Int = 4,
+    val schemaVersion: Int = 5,
     val tick: Long = 0L,
     val currentLevelIndex: Int = 0,
     val partyX: Int = 1,
@@ -305,6 +312,9 @@ data class GameState(
     val activeCasterIndex: Int = 0,
     val queuedRunes: List<String> = emptyList(),
     val magicalLightLevel: Int = 0,
+    val partyShieldTicks: Int = 0,
+    val partyShieldBonus: Int = 0,
+    val trueSightTicks: Int = 0,
     val isSleeping: Boolean = false,
     val cheats: CheatConfig = CheatConfig(),
     val levels: List<DungeonLevel> = emptyList(),

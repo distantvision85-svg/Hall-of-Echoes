@@ -83,13 +83,23 @@ object GameEngine {
         val nextFood = (champ.food + item.nutrition).coerceAtMost(1024)
         val nextWater = (champ.water + item.hydration).coerceAtMost(1024)
         val nextHp = (champ.hp + item.healAmount).coerceAtMost(champ.maxHp)
-        val nextWounds = if (item.healAmount >= 20) emptySet() else champ.wounds
+        val nextStamina = (champ.stamina + item.staminaRestore).coerceAtMost(champ.maxStamina)
+        val nextMana = (champ.mana + item.manaRestore).coerceAtMost(champ.maxMana)
+        val nextWounds = if (item.healAmount >= 12) emptySet() else champ.wounds
+
+        val remainingPack = champ.backpack.filterIndexed { i, _ -> i != backpackIndex }.toMutableList()
+        if (item.category == ItemCategory.POTION) {
+            remainingPack.add(Item("flask_empty_${state.tick}_${remainingPack.size}", "Empty Flask", ItemCategory.FLASK, 0.2f))
+        }
+
         val updated = champ.copy(
             food = nextFood,
             water = nextWater,
             hp = nextHp,
+            stamina = nextStamina,
+            mana = nextMana,
             wounds = nextWounds,
-            backpack = champ.backpack.filterIndexed { i, _ -> i != backpackIndex }
+            backpack = remainingPack
         )
         val champs = state.champions.toMutableList().apply { this[champIndex] = updated }
         val verb = when (item.category) {
@@ -97,7 +107,10 @@ object GameEngine {
             ItemCategory.WATER -> "drinks"
             else -> "quaffs"
         }
-        return appendLog(state.copy(champions = champs), "${champ.name} $verb ${item.name}.")
+        return appendLog(
+            emitSound(state.copy(champions = champs), SoundEvent.PICKUP),
+            "${champ.name} $verb ${item.name}."
+        )
     }
 
     fun recruitMirrorChampion(state: GameState, mirrorId: String): GameState {
@@ -163,7 +176,6 @@ object GameEngine {
             return appendLog(state, "A creature blocks your path.")
         }
 
-        // Encumbrance stamina cost when overburdened (ignored if infiniteStamina is active)
         val movedChamps = if (state.cheats.infiniteStamina) state.champions else state.champions.map { c ->
             if (c.isAlive && c.isOverburdened()) c.copy(stamina = (c.stamina - 3).coerceAtLeast(0)) else c
         }
@@ -209,19 +221,16 @@ object GameEngine {
         val frontY = state.partyY + state.partyFacing.dy
         val level = state.currentLevel
 
-        // 0. Skeleton Key cheat: tapping any closed door opens it immediately
         val frontTile = level.tileAt(frontX, frontY)
         if (state.cheats.skeletonKey && frontTile.type == TileType.DOOR && frontTile.doorState != DoorState.OPEN) {
             return appendLog(emitSound(applyActuatorAction(state, ActuatorAction.OPEN_DOOR, frontX, frontY), SoundEvent.DOOR), "Skeleton Key unseals the gate.")
         }
 
-        // 1. Check Champion Mirror ahead
         val mirror = facingMirror(state)
         if (mirror != null) {
             return recruitMirrorChampion(state, mirror.id)
         }
 
-        // 2. Check wall switch or keyhole on the tile ahead facing the party
         val switch = level.actuators.firstOrNull { act ->
             act.x == frontX && act.y == frontY &&
                 (act.trigger == ActuatorTrigger.WALL_SWITCH || act.trigger == ActuatorTrigger.KEYHOLE) &&
@@ -241,7 +250,6 @@ object GameEngine {
             return appendLog(emitSound(triggerActuator(state, switch), SoundEvent.SWITCH), "Click! Mechanism activated.")
         }
 
-        // 3. Pick up first floor item at party tile
         val itemIdx = level.floorItems.indexOfFirst { it.x == state.partyX && it.y == state.partyY }
         if (itemIdx >= 0 && state.champions.isNotEmpty()) {
             val floorItem = level.floorItems[itemIdx]
@@ -274,6 +282,14 @@ object GameEngine {
 
     fun clearRunes(state: GameState): GameState = state.copy(queuedRunes = emptyList())
 
+    fun queueSpellRunes(state: GameState, powerRune: String, sequence: List<String>): GameState {
+        if (powerRune !in RuneRow.POWER.runes) return state
+        return state.copy(queuedRunes = listOf(powerRune) + sequence)
+    }
+
+    fun queueAndCastSpell(state: GameState, powerRune: String, sequence: List<String>): GameState =
+        castQueuedSpell(queueSpellRunes(state, powerRune, sequence))
+
     fun castQueuedSpell(state: GameState): GameState {
         val casterIdx = state.activeCasterIndex.coerceIn(0, state.champions.lastIndex.coerceAtLeast(0))
         val caster = state.champions.getOrNull(casterIdx) ?: return state
@@ -288,11 +304,23 @@ object GameEngine {
             return appendLog(state.copy(queuedRunes = emptyList()), "${caster.name} needs more mana.")
         }
 
+        if (spell.requiresEmptyFlask && !caster.hasEmptyFlask()) {
+            return appendLog(
+                state.copy(queuedRunes = emptyList()),
+                "${caster.name} needs an Empty Flask to brew ${spell.name}."
+            )
+        }
+
         val xpMult = if (state.cheats.boostedXp) 5L else 1L
-        val updatedCaster = caster.copy(
+        var updatedCaster = caster.copy(
             mana = (caster.mana - cost).coerceAtLeast(0),
             skillXp = caster.skillXp + (spell.school to ((caster.skillXp[spell.school] ?: 0L) + 60L * power * xpMult))
         )
+
+        if (spell.requiresEmptyFlask) {
+            updatedCaster = consumeOneEmptyFlask(updatedCaster)
+        }
+
         val champs = state.champions.toMutableList().apply { this[casterIdx] = updatedCaster }
         var next = emitSound(state.copy(champions = champs, queuedRunes = emptyList(), isSleeping = false), SoundEvent.SPELL)
 
@@ -316,21 +344,34 @@ object GameEngine {
                 appendLog(next.copy(projectiles = next.projectiles + proj), "${caster.name} launches ${spell.name}!")
             }
 
-            SpellEffect.HEAL_POTION -> {
-                val healed = next.champions.map { c ->
-                    if (c.isAlive) c.copy(
-                        hp = (c.hp + 15 * power).coerceAtMost(c.maxHp),
-                        wounds = if (power >= 2) emptySet() else c.wounds
-                    ) else c
-                }
-                appendLog(next.copy(champions = healed), "${caster.name} invokes ${spell.name}.")
+            SpellEffect.LIGHTNING_BOLT -> {
+                val proj = Projectile(
+                    id = "proj_${next.tick}_${casterIdx}",
+                    name = spell.name,
+                    x = next.partyX,
+                    y = next.partyY,
+                    subTile = SubTile.NE,
+                    direction = next.partyFacing,
+                    power = 16 * power,
+                    rangeRemaining = 8 + power,
+                    fromParty = true
+                )
+                appendLog(next.copy(projectiles = next.projectiles + proj), "${caster.name} hurls ${spell.name}!")
             }
 
-            SpellEffect.PARTY_SHIELD -> {
-                val boosted = next.champions.map { c ->
-                    if (c.isAlive) c.copy(stamina = (c.stamina + 20 * power).coerceAtMost(c.maxStamina)) else c
-                }
-                appendLog(next.copy(champions = boosted), "${caster.name} casts ${spell.name}.")
+            SpellEffect.DISPEL_SHADOW -> {
+                val proj = Projectile(
+                    id = "proj_${next.tick}_${casterIdx}",
+                    name = spell.name,
+                    x = next.partyX,
+                    y = next.partyY,
+                    subTile = SubTile.NE,
+                    direction = next.partyFacing,
+                    power = 14 * power,
+                    rangeRemaining = 5 + power,
+                    fromParty = true
+                )
+                appendLog(next.copy(projectiles = next.projectiles + proj), "${caster.name} unleashes ${spell.name}!")
             }
 
             SpellEffect.OPEN_DOOR -> {
@@ -338,9 +379,145 @@ object GameEngine {
                 val fy = next.partyY + next.partyFacing.dy
                 appendLog(applyActuatorAction(next, ActuatorAction.TOGGLE_DOOR, fx, fy), "${caster.name} casts Unseal Gate.")
             }
+
+            SpellEffect.TELEKINESIS -> {
+                val fx = next.partyX + next.partyFacing.dx
+                val fy = next.partyY + next.partyFacing.dy
+                val pushX = fx + next.partyFacing.dx
+                val pushY = fy + next.partyFacing.dy
+                val level = next.currentLevel
+                val mIdx = level.monsters.indexOfFirst { it.x == fx && it.y == fy && it.hp > 0 }
+                if (mIdx >= 0 && level.tileAt(pushX, pushY).isPassable() && level.monsters.none { it.x == pushX && it.y == pushY }) {
+                    val m = level.monsters[mIdx]
+                    val updatedMonsters = level.monsters.toMutableList().apply {
+                        this[mIdx] = m.copy(x = pushX, y = pushY, moveCooldownTicks = m.moveCooldownTicks + 4 * power)
+                    }
+                    val newLevels = next.levels.toMutableList().apply {
+                        this[next.currentLevelIndex] = level.copy(monsters = updatedMonsters)
+                    }
+                    appendLog(next.copy(levels = newLevels), "${caster.name} shoves ${m.name} back!")
+                } else {
+                    appendLog(next, "${caster.name} sends a gust of force down the hall.")
+                }
+            }
+
+            SpellEffect.TRUE_SIGHT -> {
+                val ticks = (next.trueSightTicks + 60 * power).coerceAtMost(600)
+                appendLog(next.copy(trueSightTicks = ticks), "${caster.name} casts Veil of Sight.")
+            }
+
+            SpellEffect.FREEZE_FOES -> {
+                val level = next.currentLevel
+                val frozen = level.monsters.map { m ->
+                    val dist = abs(m.x - next.partyX) + abs(m.y - next.partyY)
+                    if (dist <= 4 + power) m.copy(moveCooldownTicks = m.moveCooldownTicks + 12 * power) else m
+                }
+                val newLevels = next.levels.toMutableList().apply {
+                    this[next.currentLevelIndex] = level.copy(monsters = frozen)
+                }
+                appendLog(next.copy(levels = newLevels), "${caster.name} freezes nearby foes in stasis!")
+            }
+
+            SpellEffect.BREW_HEALTH_POTION -> {
+                val potion = Item(
+                    id = "pot_vit_${next.tick}_${casterIdx}",
+                    name = "Vitality Potion (T$power)",
+                    category = ItemCategory.POTION,
+                    weightKg = 0.5f,
+                    healAmount = 18 * power
+                )
+                giveBrewedPotion(next, casterIdx, potion, "${caster.name} brews ${potion.name}.")
+            }
+
+            SpellEffect.BREW_STAMINA_POTION -> {
+                val potion = Item(
+                    id = "pot_stam_${next.tick}_${casterIdx}",
+                    name = "Stamina Tonic (T$power)",
+                    category = ItemCategory.POTION,
+                    weightKg = 0.5f,
+                    staminaRestore = 25 * power
+                )
+                giveBrewedPotion(next, casterIdx, potion, "${caster.name} brews ${potion.name}.")
+            }
+
+            SpellEffect.BREW_MANA_POTION -> {
+                val potion = Item(
+                    id = "pot_mana_${next.tick}_${casterIdx}",
+                    name = "Aether Elixir (T$power)",
+                    category = ItemCategory.POTION,
+                    weightKg = 0.5f,
+                    manaRestore = 20 * power
+                )
+                giveBrewedPotion(next, casterIdx, potion, "${caster.name} brews ${potion.name}.")
+            }
+
+            SpellEffect.BREW_CURE_POTION -> {
+                val potion = Item(
+                    id = "pot_cure_${next.tick}_${casterIdx}",
+                    name = "Purify Draught (T$power)",
+                    category = ItemCategory.POTION,
+                    weightKg = 0.5f,
+                    healAmount = 12 * power,
+                    staminaRestore = 10 * power
+                )
+                giveBrewedPotion(next, casterIdx, potion, "${caster.name} brews ${potion.name}.")
+            }
+
+            SpellEffect.PARTY_SHIELD -> {
+                val boosted = next.champions.map { c ->
+                    if (c.isAlive) c.copy(stamina = (c.stamina + 15 * power).coerceAtMost(c.maxStamina)) else c
+                }
+                val shieldBonus = maxOf(next.partyShieldBonus, power * 3)
+                val shieldTicks = (next.partyShieldTicks + 90 * power).coerceAtMost(600)
+                appendLog(
+                    next.copy(champions = boosted, partyShieldBonus = shieldBonus, partyShieldTicks = shieldTicks),
+                    "${caster.name} raises Stone Ward (+$shieldBonus armor)."
+                )
+            }
+
+            SpellEffect.PARTY_HEAL -> {
+                val healed = next.champions.map { c ->
+                    if (c.isAlive) c.copy(
+                        hp = (c.hp + 14 * power).coerceAtMost(c.maxHp),
+                        wounds = if (power >= 2) emptySet() else c.wounds
+                    ) else c
+                }
+                appendLog(next.copy(champions = healed), "${caster.name} invokes Sanctuary Mend.")
+            }
+
+            SpellEffect.FIRE_SHIELD -> {
+                val shieldBonus = maxOf(next.partyShieldBonus, power * 2 + 2)
+                val shieldTicks = (next.partyShieldTicks + 75 * power).coerceAtMost(600)
+                val light = (next.magicalLightLevel + 1).coerceAtMost(6)
+                appendLog(
+                    next.copy(partyShieldBonus = shieldBonus, partyShieldTicks = shieldTicks, magicalLightLevel = light),
+                    "${caster.name} invokes Flame Ward (+$shieldBonus armor)."
+                )
+            }
         }
 
         return next
+    }
+
+    private fun consumeOneEmptyFlask(champ: Champion): Champion {
+        val packIdx = champ.backpack.indexOfFirst { it.category == ItemCategory.FLASK }
+        if (packIdx >= 0) {
+            return champ.copy(backpack = champ.backpack.filterIndexed { i, _ -> i != packIdx })
+        }
+        if (champ.leftHand?.category == ItemCategory.FLASK) {
+            return champ.copy(leftHand = null)
+        }
+        if (champ.rightHand?.category == ItemCategory.FLASK) {
+            return champ.copy(rightHand = null)
+        }
+        return champ
+    }
+
+    private fun giveBrewedPotion(state: GameState, champIndex: Int, potion: Item, logMsg: String): GameState {
+        val champ = state.champions.getOrNull(champIndex) ?: return state
+        val updated = champ.copy(backpack = champ.backpack + potion)
+        val champs = state.champions.toMutableList().apply { this[champIndex] = updated }
+        return appendLog(state.copy(champions = champs), logMsg)
     }
 
     fun meleeAttack(state: GameState, championIndex: Int): GameState {
@@ -498,6 +675,7 @@ object GameEngine {
         var champs = state.champions
         var logState = state
         var wokeUp = false
+        val wardBonus = if (state.partyShieldTicks > 0) state.partyShieldBonus else 0
 
         val updatedMonsters = level.monsters.map { m ->
             if (m.moveCooldownTicks > 0) {
@@ -512,7 +690,8 @@ object GameEngine {
                         if (state.cheats.godMode) {
                             logState = appendLog(logState, "${m.name} strikes ${c.name}, blocked by God Mode!")
                         } else {
-                            val mitigated = (m.attackDamage - c.totalDefense() / 3).coerceAtLeast(1)
+                            val totalArmor = c.totalDefense() + wardBonus
+                            val mitigated = (m.attackDamage - totalArmor / 3).coerceAtLeast(1)
                             val updatedC = c.copy(hp = (c.hp - mitigated).coerceAtLeast(0))
                             champs = champs.toMutableList().apply { this[targetIdx] = updatedC }
                             logState = appendLog(emitSound(logState, SoundEvent.HURT), "${m.name} strikes ${c.name} for $mitigated!")
@@ -573,9 +752,16 @@ object GameEngine {
                 )
             }
         }
+        val nextShieldTicks = (state.partyShieldTicks - 1).coerceAtLeast(0)
+        val nextShieldBonus = if (nextShieldTicks == 0) 0 else state.partyShieldBonus
+        val nextTrueSight = (state.trueSightTicks - 1).coerceAtLeast(0)
+
         return state.copy(
             champions = updatedChamps,
-            magicalLightLevel = if (decayLight) state.magicalLightLevel - 1 else state.magicalLightLevel
+            magicalLightLevel = if (decayLight) state.magicalLightLevel - 1 else state.magicalLightLevel,
+            partyShieldTicks = nextShieldTicks,
+            partyShieldBonus = nextShieldBonus,
+            trueSightTicks = nextTrueSight
         )
     }
 

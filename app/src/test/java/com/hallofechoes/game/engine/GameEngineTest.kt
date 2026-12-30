@@ -45,7 +45,7 @@ class GameEngineTest {
         )
         val champ = Champion(
             id = "c1", name = "Torin", title = "Iron Vanguard",
-            hp = 60, maxHp = 80, stamina = 80, maxStamina = 80, mana = 30, maxMana = 30,
+            hp = 60, maxHp = 80, stamina = 60, maxStamina = 80, mana = 30, maxMana = 30,
             food = 500, water = 500,
             wounds = setOf(BodyPart.FEET),
             backpack = listOf(
@@ -88,6 +88,57 @@ class GameEngineTest {
     }
 
     @Test
+    fun grimoireContainsSixteenUniqueResolvableSpells() {
+        assertEquals(16, RuneMagic.spellBook.size)
+        val sequences = RuneMagic.spellBook.map { it.sequence }.toSet()
+        assertEquals(16, sequences.size)
+        for (spell in RuneMagic.spellBook) {
+            val resolved = RuneMagic.resolveSpell(listOf("KAI") + spell.sequence)
+            assertNotNull("Spell ${spell.name} must resolve", resolved)
+            assertEquals(3, resolved!!.first)
+            assertEquals(spell.name, resolved.second.name)
+        }
+    }
+
+    @Test
+    fun potionBrewingRequiresEmptyFlaskAndDrinkingRecyclesFlask() {
+        // Without an empty flask, brewing Vitality Draught fails without spending mana
+        var s = GameEngine.queueAndCastSpell(testState(), "SOL", listOf("VIT"))
+        assertEquals(30, s.champions[0].mana)
+        assertTrue(s.messageLog.last().contains("Empty Flask"))
+
+        // Drinking existing Vitality Flask (index 2) heals HP, cures wounds, and leaves an Empty Flask
+        s = GameEngine.consumeBackpackItem(s, 0, 2)
+        assertEquals(80, s.champions[0].hp)
+        assertTrue(s.champions[0].wounds.isEmpty())
+        assertTrue(s.champions[0].hasEmptyFlask())
+
+        // Now brew Vitality Draught (VEL = tier 2) -> consumes Empty Flask and produces Potion
+        s = GameEngine.queueAndCastSpell(s, "VEL", listOf("VIT"))
+        assertFalse(s.champions[0].hasEmptyFlask())
+        val brewed = s.champions[0].backpack.last()
+        assertEquals(ItemCategory.POTION, brewed.category)
+        assertEquals(36, brewed.healAmount)
+    }
+
+    @Test
+    fun stoneWardVeilOfSightAndFreezeTimeApplyEffectsAndDecay() {
+        var s = GameEngine.queueAndCastSpell(testState(), "VEL", listOf("TER"))
+        assertEquals(6, s.partyShieldBonus)
+        assertEquals(180, s.partyShieldTicks)
+
+        s = GameEngine.queueAndCastSpell(s, "SOL", listOf("UMB", "SIG", "LUX"))
+        assertEquals(60, s.trueSightTicks)
+
+        s = GameEngine.queueAndCastSpell(s, "SOL", listOf("TER", "FOR"))
+        assertTrue(s.currentLevel.monsters[0].moveCooldownTicks >= 12)
+
+        s = GameEngine.stepTick(s)
+        assertEquals(179, s.partyShieldTicks)
+        assertEquals(59, s.trueSightTicks)
+    }
+
+    @Test
     fun godModePreventsPitDamageAndInfiniteManaCostsZero() {
         var s = GameEngine.updateCheats(testState()) {
             it.copy(godMode = true, infiniteMana = true, boostedXp = true, fullBright = true)
@@ -113,15 +164,17 @@ class GameEngineTest {
         s = GameEngine.consumeBackpackItem(s, 0, 0)
         assertEquals(700, s.champions[0].food)
 
-        // Consume Vitality Flask (now at index 0) -> heals HP and cures wounds
+        // Consume Vitality Flask (now at index 0) -> heals HP, cures wounds, recycles Empty Flask
         s = GameEngine.consumeBackpackItem(s, 0, 0)
         assertEquals(80, s.champions[0].hp)
         assertTrue(s.champions[0].wounds.isEmpty())
+        assertEquals(1, s.champions[0].backpack.size)
+        assertEquals(ItemCategory.FLASK, s.champions[0].backpack[0].category)
 
-        // Unequip Helm and drop onto dungeon floor
+        // Unequip Helm (appended at index 1) and drop onto dungeon floor
         s = GameEngine.unequipToBackpack(s, 0, EquipmentSlot.HEAD)
         assertNull(s.champions[0].headArmor)
-        s = GameEngine.dropBackpackItem(s, 0, 0)
+        s = GameEngine.dropBackpackItem(s, 0, 1)
         assertEquals(1, s.currentLevel.floorItems.size)
         assertEquals("Iron Helm", s.currentLevel.floorItems[0].item.name)
     }

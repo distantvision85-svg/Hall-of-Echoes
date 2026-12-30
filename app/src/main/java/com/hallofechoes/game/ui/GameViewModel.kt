@@ -56,6 +56,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun tapRune(rune: String) = _state.update { GameEngine.selectRune(it, rune) }
     fun clearRunes() = _state.update { GameEngine.clearRunes(it) }
     fun castSpell() = _state.update { GameEngine.castQueuedSpell(it) }
+    fun queueSpellRunes(powerRune: String, sequence: List<String>) =
+        _state.update { GameEngine.queueSpellRunes(it, powerRune, sequence) }
+    fun queueAndCastSpell(powerRune: String, sequence: List<String>) =
+        _state.update { GameEngine.queueAndCastSpell(it, powerRune, sequence) }
     fun selectCaster(index: Int) = _state.update { it.copy(activeCasterIndex = index) }
     fun toggleSleep() = _state.update { GameEngine.toggleSleep(it) }
     fun toggleMute() {
@@ -115,7 +119,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 hp = 58, maxHp = 58, stamina = 65, maxStamina = 65, mana = 48, maxMana = 48,
                 leftHand = Item("torch_1", "Echo Torch", ItemCategory.TORCH, 1.0f, lightCharge = 100, preferredSlot = EquipmentSlot.LEFT_HAND),
                 backpack = listOf(
-                    Item("pot_heal", "Vitality Flask", ItemCategory.POTION, 0.5f, healAmount = 35)
+                    Item("pot_heal", "Vitality Flask", ItemCategory.POTION, 0.5f, healAmount = 35),
+                    Item("flask_empty_1", "Empty Flask", ItemCategory.FLASK, 0.2f),
+                    Item("flask_empty_2", "Empty Flask", ItemCategory.FLASK, 0.2f)
                 )
             )
         )

@@ -16,16 +16,28 @@ data class SpellDefinition(
     val name: String,
     val school: SkillClass,
     val baseMana: Int,
-    val effect: SpellEffect
+    val effect: SpellEffect,
+    val description: String,
+    val requiresEmptyFlask: Boolean = false
 )
 
 enum class SpellEffect {
     LIGHT,
     FIREBALL,
     POISON_BOLT,
-    HEAL_POTION,
+    LIGHTNING_BOLT,
+    DISPEL_SHADOW,
+    OPEN_DOOR,
+    TELEKINESIS,
+    TRUE_SIGHT,
+    FREEZE_FOES,
+    BREW_HEALTH_POTION,
+    BREW_STAMINA_POTION,
+    BREW_MANA_POTION,
+    BREW_CURE_POTION,
     PARTY_SHIELD,
-    OPEN_DOOR
+    PARTY_HEAL,
+    FIRE_SHIELD
 }
 
 object RuneMagic {
@@ -39,12 +51,141 @@ object RuneMagic {
     )
 
     val spellBook: List<SpellDefinition> = listOf(
-        SpellDefinition(listOf("IGN"), "Arcane Torch", SkillClass.WIZARD, 3, SpellEffect.LIGHT),
-        SpellDefinition(listOf("IGN", "FLX"), "Cinder Orb", SkillClass.WIZARD, 7, SpellEffect.FIREBALL),
-        SpellDefinition(listOf("UMB", "TOX"), "Venom Bolt", SkillClass.WIZARD, 5, SpellEffect.POISON_BOLT),
-        SpellDefinition(listOf("VIT"), "Vitality Draught", SkillClass.PRIEST, 5, SpellEffect.HEAL_POTION),
-        SpellDefinition(listOf("TER"), "Stone Ward", SkillClass.PRIEST, 4, SpellEffect.PARTY_SHIELD),
-        SpellDefinition(listOf("NEX"), "Unseal Gate", SkillClass.WIZARD, 4, SpellEffect.OPEN_DOOR)
+        // Wizard Spells
+        SpellDefinition(
+            sequence = listOf("IGN"),
+            name = "Arcane Torch",
+            school = SkillClass.WIZARD,
+            baseMana = 3,
+            effect = SpellEffect.LIGHT,
+            description = "Summons magical illumination around the party."
+        ),
+        SpellDefinition(
+            sequence = listOf("IGN", "FLX"),
+            name = "Cinder Orb",
+            school = SkillClass.WIZARD,
+            baseMana = 7,
+            effect = SpellEffect.FIREBALL,
+            description = "Launches a blazing sphere down the corridor."
+        ),
+        SpellDefinition(
+            sequence = listOf("UMB", "TOX"),
+            name = "Venom Bolt",
+            school = SkillClass.WIZARD,
+            baseMana = 5,
+            effect = SpellEffect.POISON_BOLT,
+            description = "Fires a corrosive dart of shadow venom."
+        ),
+        SpellDefinition(
+            sequence = listOf("AER", "FLX"),
+            name = "Arc Lightning",
+            school = SkillClass.WIZARD,
+            baseMana = 8,
+            effect = SpellEffect.LIGHTNING_BOLT,
+            description = "Hurls a long-range bolt of storm lightning."
+        ),
+        SpellDefinition(
+            sequence = listOf("NEX", "VOR"),
+            name = "Phantom Mist",
+            school = SkillClass.WIZARD,
+            baseMana = 6,
+            effect = SpellEffect.DISPEL_SHADOW,
+            description = "Releases a disruptive wave that rends dungeon foes."
+        ),
+        SpellDefinition(
+            sequence = listOf("NEX"),
+            name = "Unseal Gate",
+            school = SkillClass.WIZARD,
+            baseMana = 4,
+            effect = SpellEffect.OPEN_DOOR,
+            description = "Remotely toggles a gate or door directly ahead."
+        ),
+        SpellDefinition(
+            sequence = listOf("AER", "SPI"),
+            name = "Zephyr Push",
+            school = SkillClass.WIZARD,
+            baseMana = 4,
+            effect = SpellEffect.TELEKINESIS,
+            description = "Shoves an adjacent foe back one tile."
+        ),
+        SpellDefinition(
+            sequence = listOf("UMB", "SIG", "LUX"),
+            name = "Veil of Sight",
+            school = SkillClass.WIZARD,
+            baseMana = 5,
+            effect = SpellEffect.TRUE_SIGHT,
+            description = "Reveals illusory walls and hidden pits temporarily."
+        ),
+        SpellDefinition(
+            sequence = listOf("TER", "FOR"),
+            name = "Freeze Time",
+            school = SkillClass.WIZARD,
+            baseMana = 6,
+            effect = SpellEffect.FREEZE_FOES,
+            description = "Binds nearby monsters in temporal stasis."
+        ),
+
+        // Priest & Alchemy Spells
+        SpellDefinition(
+            sequence = listOf("VIT"),
+            name = "Vitality Draught",
+            school = SkillClass.PRIEST,
+            baseMana = 5,
+            effect = SpellEffect.BREW_HEALTH_POTION,
+            description = "Brews a healing potion into an Empty Flask.",
+            requiresEmptyFlask = true
+        ),
+        SpellDefinition(
+            sequence = listOf("TER", "VIT"),
+            name = "Stamina Tonic",
+            school = SkillClass.PRIEST,
+            baseMana = 4,
+            effect = SpellEffect.BREW_STAMINA_POTION,
+            description = "Brews a vigor elixir into an Empty Flask.",
+            requiresEmptyFlask = true
+        ),
+        SpellDefinition(
+            sequence = listOf("NEX", "WIS"),
+            name = "Aether Elixir",
+            school = SkillClass.PRIEST,
+            baseMana = 6,
+            effect = SpellEffect.BREW_MANA_POTION,
+            description = "Brews a mana-restoring elixir into an Empty Flask.",
+            requiresEmptyFlask = true
+        ),
+        SpellDefinition(
+            sequence = listOf("VIT", "TOX"),
+            name = "Purify Draught",
+            school = SkillClass.PRIEST,
+            baseMana = 4,
+            effect = SpellEffect.BREW_CURE_POTION,
+            description = "Brews a wound-mending draught into an Empty Flask.",
+            requiresEmptyFlask = true
+        ),
+        SpellDefinition(
+            sequence = listOf("TER"),
+            name = "Stone Ward",
+            school = SkillClass.PRIEST,
+            baseMana = 4,
+            effect = SpellEffect.PARTY_SHIELD,
+            description = "Shields the party with stone armor and restores stamina."
+        ),
+        SpellDefinition(
+            sequence = listOf("VIT", "SIG", "VITL"),
+            name = "Sanctuary Mend",
+            school = SkillClass.PRIEST,
+            baseMana = 7,
+            effect = SpellEffect.PARTY_HEAL,
+            description = "Directly heals all living champions without a flask."
+        ),
+        SpellDefinition(
+            sequence = listOf("IGN", "SIG", "STR"),
+            name = "Flame Ward",
+            school = SkillClass.PRIEST,
+            baseMana = 5,
+            effect = SpellEffect.FIRE_SHIELD,
+            description = "Raises a radiant ward and adds magical light."
+        )
     )
 
     fun nextRowFor(queuedRunes: List<String>): RuneRow? = when (queuedRunes.size) {

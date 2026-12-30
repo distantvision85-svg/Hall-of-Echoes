@@ -18,6 +18,7 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
     val isMuted by viewModel.isMuted.collectAsState()
     val nextRow = RuneMagic.nextRowFor(state.queuedRunes)
     var showCheatMenu by remember { mutableStateOf(false) }
+    var showSpellbook by remember { mutableStateOf(false) }
     var inspectedChampIndex by remember { mutableStateOf<Int?>(null) }
 
     if (showCheatMenu) {
@@ -27,6 +28,19 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
             onRestoreParty = { viewModel.restorePartyFull() },
             onDismiss = { showCheatMenu = false }
         )
+    }
+
+    if (showSpellbook) {
+        val caster = state.champions.getOrNull(state.activeCasterIndex.coerceIn(0, state.champions.lastIndex.coerceAtLeast(0)))
+        if (caster != null) {
+            SpellbookDialog(
+                caster = caster,
+                infiniteMana = state.cheats.infiniteMana,
+                onQueueSpell = { power, seq -> viewModel.queueSpellRunes(power, seq) },
+                onCastSpell = { power, seq -> viewModel.queueAndCastSpell(power, seq) },
+                onDismiss = { showSpellbook = false }
+            )
+        }
     }
 
     inspectedChampIndex?.let { idx ->
@@ -99,13 +113,32 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
             }
         }
 
-        // 3. Message Log
-        Text(
-            text = state.messageLog.lastOrNull().orEmpty(),
-            color = Color(0xFFDCE2EC),
-            fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
+        // 3. Message Log + Active Spell Buff Badges
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = state.messageLog.lastOrNull().orEmpty(),
+                color = Color(0xFFDCE2EC),
+                fontSize = 13.sp,
+                modifier = Modifier.weight(1f)
+            )
+            if (state.partyShieldTicks > 0 || state.trueSightTicks > 0) {
+                val badges = buildList {
+                    if (state.partyShieldTicks > 0) add("Ward +${state.partyShieldBonus}")
+                    if (state.trueSightTicks > 0) add("Sight")
+                }.joinToString(" · ")
+                Text(
+                    text = badges,
+                    color = Color(0xFF5CE1E6),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.sp
+                )
+            }
+        }
 
         // 4. Rune Spellcaster Row
         Row(
@@ -130,26 +163,33 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
             Button(
                 onClick = { viewModel.castSpell() },
                 enabled = state.queuedRunes.size >= 2,
-                contentPadding = PaddingValues(horizontal = 8.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Cast: ${state.queuedRunes.joinToString(" ").ifEmpty { "Runes" }}", fontSize = 11.sp)
+                Text(
+                    "Cast: ${state.queuedRunes.joinToString(" ").ifEmpty { "Runes" }}",
+                    fontSize = 10.sp,
+                    maxLines = 1
+                )
             }
-            OutlinedButton(onClick = { viewModel.clearRunes() }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                Text("Clr", fontSize = 11.sp)
+            OutlinedButton(onClick = { showSpellbook = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                Text("Tome", fontSize = 10.sp)
             }
-            OutlinedButton(onClick = { viewModel.toggleSleep() }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                Text(if (state.isSleeping) "Wake" else "Camp", fontSize = 11.sp)
+            OutlinedButton(onClick = { viewModel.clearRunes() }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                Text("Clr", fontSize = 10.sp)
             }
-            OutlinedButton(onClick = { showCheatMenu = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+            OutlinedButton(onClick = { viewModel.toggleSleep() }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                Text(if (state.isSleeping) "Wake" else "Camp", fontSize = 10.sp)
+            }
+            OutlinedButton(onClick = { showCheatMenu = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
                 val badge = if (state.cheats.activeCount > 0) "(${state.cheats.activeCount})" else ""
-                Text("Cheats$badge", fontSize = 11.sp)
+                Text("Cheats$badge", fontSize = 10.sp)
             }
-            OutlinedButton(onClick = { viewModel.toggleMute() }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                Text(if (isMuted) "Mute" else "SFX", fontSize = 11.sp)
+            OutlinedButton(onClick = { viewModel.toggleMute() }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                Text(if (isMuted) "Mute" else "SFX", fontSize = 10.sp)
             }
-            OutlinedButton(onClick = { viewModel.saveGame() }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                Text("Save", fontSize = 11.sp)
+            OutlinedButton(onClick = { viewModel.saveGame() }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                Text("Save", fontSize = 10.sp)
             }
         }
 

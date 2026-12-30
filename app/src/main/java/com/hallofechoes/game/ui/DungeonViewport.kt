@@ -138,7 +138,7 @@ fun DungeonViewport(
                     height = h - insetY * 2f,
                     shade = shade,
                     flicker = flicker,
-                    revealSecrets = state.cheats.revealSecrets,
+                    revealSecrets = state.cheats.revealSecrets || state.trueSightTicks > 0,
                     mirrorRecruited = mirrorHere?.recruited ?: false,
                     hasWallSwitch = hasSwitch
                 )
