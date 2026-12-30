@@ -1,0 +1,334 @@
+{
+  "levelIndex": 1,
+  "name": "Level 2: Whispering Crypts",
+  "width": 8,
+  "height": 6,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "type": "WALL",
+      "hasTorchSconce": true
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "type": "FOUNTAIN"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "type": "WALL",
+      "hasTorchSconce": true
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "type": "STAIRS_UP"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "type": "DOOR",
+      "doorState": "CLOSED",
+      "doorProgress": 0
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "type": "STAIRS_DOWN"
+    },
+    {
+      "x": 2,
+      "y": 4,
+      "type": "DOOR",
+      "doorState": "CLOSED",
+      "doorProgress": 0
+    },
+    {
+      "x": 3,
+      "y": 4,
+      "type": "FLOOR"
+    },
+    {
+      "x": 4,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "type": "FLOOR"
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 7,
+      "y": 5,
+      "type": "WALL"
+    }
+  ],
+  "actuators": [
+    {
+      "id": "switch_crypt_inner_door",
+      "x": 2,
+      "y": 2,
+      "wallFacing": "NORTH",
+      "trigger": "WALL_SWITCH",
+      "action": "TOGGLE_DOOR",
+      "targetX": 3,
+      "targetY": 2,
+      "delayTicks": 0
+    },
+    {
+      "id": "keyhole_crypt_stairs",
+      "x": 2,
+      "y": 5,
+      "wallFacing": "NORTH",
+      "trigger": "KEYHOLE",
+      "action": "OPEN_DOOR",
+      "targetX": 2,
+      "targetY": 4,
+      "requiredItemId": "key_iron_crypt",
+      "delayTicks": 0
+    }
+  ],
+  "floorItems": [
+    {
+      "item": {
+        "id": "key_iron_crypt",
+        "name": "Iron Crypt Key",
+        "category": "KEY",
+        "weightKg": 0.2
+      },
+      "x": 6,
+      "y": 4,
+      "subTile": "SE"
+    },
+    {
+      "item": {
+        "id": "arm_chain_coif",
+        "name": "Chain Coif",
+        "category": "ARMOR",
+        "weightKg": 1.8,
+        "defensePower": 7,
+        "preferredSlot": "HEAD"
+      },
+      "x": 1,
+      "y": 1,
+      "subTile": "NW"
+    }
+  ],
+  "monsters": [
+    {
+      "id": "mob_crawler_1",
+      "kind": "crawler",
+      "name": "Crypt Crawler",
+      "x": 4,
+      "y": 3,
+      "subTile": "NE",
+      "facing": "WEST",
+      "hp": 52,
+      "maxHp": 52,
+      "attackDamage": 11,
+      "baseMoveInterval": 7
+    },
+    {
+      "id": "mob_sentinel_2",
+      "kind": "sentinel",
+      "name": "Crypt Sentinel",
+      "x": 5,
+      "y": 4,
+      "subTile": "NW",
+      "facing": "NORTH",
+      "hp": 60,
+      "maxHp": 60,
+      "attackDamage": 12,
+      "baseMoveInterval": 8
+    }
+  ],
+  "mirrors": []
+}

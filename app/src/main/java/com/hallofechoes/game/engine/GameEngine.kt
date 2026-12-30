@@ -137,6 +137,12 @@ object GameEngine {
         }
     }
 
+    fun facingFountain(state: GameState): Boolean {
+        val fx = state.partyX + state.partyFacing.dx
+        val fy = state.partyY + state.partyFacing.dy
+        return state.currentLevel.tileAt(fx, fy).type == TileType.FOUNTAIN
+    }
+
     fun stepTick(state: GameState): GameState {
         val nextTick = state.tick + 1
         var updated = state.copy(tick = nextTick)
@@ -198,6 +204,40 @@ object GameEngine {
             next = appendLog(next, "You shimmer through a teleporter.")
         }
 
+        if (targetTile.type == TileType.STAIRS_DOWN) {
+            val nextIdx = next.currentLevelIndex + 1
+            if (nextIdx < next.levels.size) {
+                val destLevel = next.levels[nextIdx]
+                val landing = destLevel.tiles.firstOrNull { it.type == TileType.STAIRS_UP }
+                    ?: destLevel.tiles.firstOrNull { it.isPassable() }
+                if (landing != null) {
+                    next = next.copy(
+                        currentLevelIndex = nextIdx,
+                        partyX = landing.x,
+                        partyY = landing.y,
+                        projectiles = emptyList()
+                    )
+                    next = appendLog(next, "You descend into ${destLevel.name}.")
+                }
+            }
+        } else if (targetTile.type == TileType.STAIRS_UP) {
+            val prevIdx = next.currentLevelIndex - 1
+            if (prevIdx >= 0) {
+                val destLevel = next.levels[prevIdx]
+                val landing = destLevel.tiles.firstOrNull { it.type == TileType.STAIRS_DOWN }
+                    ?: destLevel.tiles.firstOrNull { it.isPassable() }
+                if (landing != null) {
+                    next = next.copy(
+                        currentLevelIndex = prevIdx,
+                        partyX = landing.x,
+                        partyY = landing.y,
+                        projectiles = emptyList()
+                    )
+                    next = appendLog(next, "You ascend to ${destLevel.name}.")
+                }
+            }
+        }
+
         if (targetTile.type == TileType.PIT && targetTile.pitOpen) {
             if (next.cheats.godMode) {
                 next = appendLog(next, "God Mode shields you from the pit trap!")
@@ -208,7 +248,23 @@ object GameEngine {
                         wounds = c.wounds + BodyPart.FEET
                     ) else c
                 }
-                next = next.copy(champions = damaged)
+                next = emitSound(next.copy(champions = damaged), SoundEvent.HURT)
+            }
+            val lowerIdx = next.currentLevelIndex + 1
+            if (lowerIdx < next.levels.size) {
+                val lowerLevel = next.levels[lowerIdx]
+                val dropTile = lowerLevel.tileAt(targetX, targetY).takeIf { it.isPassable() }
+                    ?: lowerLevel.tiles.firstOrNull { it.type == TileType.FLOOR }
+                if (dropTile != null) {
+                    next = next.copy(
+                        currentLevelIndex = lowerIdx,
+                        partyX = dropTile.x,
+                        partyY = dropTile.y,
+                        projectiles = emptyList()
+                    )
+                    next = appendLog(next, "The party plunges through the pit into ${lowerLevel.name}!")
+                }
+            } else if (!next.cheats.godMode) {
                 next = appendLog(next, "The party tumbles into a pit!")
             }
         }
@@ -229,6 +285,19 @@ object GameEngine {
         val mirror = facingMirror(state)
         if (mirror != null) {
             return recruitMirrorChampion(state, mirror.id)
+        }
+
+        if (facingFountain(state)) {
+            val refreshed = state.champions.map { c ->
+                if (c.isAlive) c.copy(
+                    water = 1024,
+                    hp = (c.hp + 10).coerceAtMost(c.maxHp)
+                ) else c
+            }
+            return appendLog(
+                emitSound(state.copy(champions = refreshed), SoundEvent.PICKUP),
+                "The party drinks deeply from the crystal fountain."
+            )
         }
 
         val switch = level.actuators.firstOrNull { act ->
@@ -265,9 +334,15 @@ object GameEngine {
                 floorItems = level.floorItems.filterIndexed { i, _ -> i != itemIdx }
             )
             val newChamps = state.champions.toMutableList().apply { this[champIdx] = updatedChamp }
-            return appendLog(
-                emitSound(state.copy(levels = newLevels, champions = newChamps), SoundEvent.PICKUP),
+            val won = state.hasWon || floorItem.item.id == "relic_echo_crown"
+            val pickupMsg = if (floorItem.item.id == "relic_echo_crown") {
+                "${champ.name} claims the Crown of Echoes! The labyrinth's curse is broken!"
+            } else {
                 "${champ.name} picked up ${floorItem.item.name}."
+            }
+            return appendLog(
+                emitSound(state.copy(levels = newLevels, champions = newChamps, hasWon = won), SoundEvent.PICKUP),
+                pickupMsg
             )
         }
 

@@ -39,7 +39,8 @@ enum class TileType {
     STAIRS_DOWN,
     TELEPORTER,
     ILLUSORY_WALL,
-    MIRROR
+    MIRROR,
+    FOUNTAIN
 }
 
 @Serializable
@@ -94,7 +95,7 @@ data class DungeonTile(
     val hasTorchSconce: Boolean = false
 ) {
     fun isPassable(): Boolean = when (type) {
-        TileType.WALL, TileType.MIRROR -> false
+        TileType.WALL, TileType.MIRROR, TileType.FOUNTAIN -> false
         TileType.FLOOR, TileType.STAIRS_UP, TileType.STAIRS_DOWN, TileType.TELEPORTER, TileType.ILLUSORY_WALL -> true
         TileType.PIT -> true
         TileType.DOOR -> doorState == DoorState.OPEN || doorProgress >= 3
@@ -302,7 +303,7 @@ data class DungeonLevel(
 
 @Serializable
 data class GameState(
-    val schemaVersion: Int = 5,
+    val schemaVersion: Int = 6,
     val tick: Long = 0L,
     val currentLevelIndex: Int = 0,
     val partyX: Int = 1,
@@ -316,6 +317,7 @@ data class GameState(
     val partyShieldBonus: Int = 0,
     val trueSightTicks: Int = 0,
     val isSleeping: Boolean = false,
+    val hasWon: Boolean = false,
     val cheats: CheatConfig = CheatConfig(),
     val levels: List<DungeonLevel> = emptyList(),
     val projectiles: List<Projectile> = emptyList(),

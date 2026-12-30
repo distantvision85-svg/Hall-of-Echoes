@@ -110,7 +110,7 @@ fun DungeonViewport(
                 val leftTile = level.tileAt(cx + leftDir.dx, cy + leftDir.dy)
                 val rightTile = level.tileAt(cx + rightDir.dx, cy + rightDir.dy)
 
-                if (leftTile.type == TileType.WALL || leftTile.type == TileType.MIRROR) {
+                if (leftTile.type == TileType.WALL || leftTile.type == TileType.MIRROR || leftTile.type == TileType.FOUNTAIN) {
                     drawSideWall(
                         outerX = nextInsetX, outerTop = nextInsetY, outerBot = h - nextInsetY,
                         innerX = insetX, innerTop = insetY, innerBot = h - insetY,
@@ -118,7 +118,7 @@ fun DungeonViewport(
                     )
                 }
 
-                if (rightTile.type == TileType.WALL || rightTile.type == TileType.MIRROR) {
+                if (rightTile.type == TileType.WALL || rightTile.type == TileType.MIRROR || rightTile.type == TileType.FOUNTAIN) {
                     drawSideWall(
                         outerX = w - nextInsetX, outerTop = nextInsetY, outerBot = h - nextInsetY,
                         innerX = w - insetX, innerTop = insetY, innerBot = h - insetY,
@@ -340,6 +340,25 @@ private fun DrawScope.drawCenterTile(
                 size = Size(width * 0.72f, height * 0.20f)
             )
         }
+        TileType.FOUNTAIN -> {
+            drawStoneMasonryRect(left, top, width, height, Color(0xFF6B6F7A).copy(alpha = shade))
+            // Carved stone basin + shimmering crystal water stream
+            drawRect(Color(0xFF484C56).copy(alpha = shade), Offset(left + width * 0.24f, top + height * 0.58f), Size(width * 0.52f, height * 0.24f))
+            drawRect(Color(0xFF39C6E8).copy(alpha = (0.75f + flicker) * shade), Offset(left + width * 0.45f, top + height * 0.24f), Size(width * 0.10f, height * 0.36f))
+            drawRect(Color(0xFF7BE8FF).copy(alpha = 0.85f * shade), Offset(left + width * 0.28f, top + height * 0.60f), Size(width * 0.44f, height * 0.08f))
+        }
+        TileType.TELEPORTER -> {
+            drawCircle(
+                color = Color(0xFF9B5DE5).copy(alpha = (0.55f + flicker) * shade),
+                radius = width * 0.24f,
+                center = Offset(left + width * 0.5f, top + height * 0.56f)
+            )
+            drawCircle(
+                color = Color(0xFFE0AAFF).copy(alpha = 0.7f * shade),
+                radius = width * 0.12f,
+                center = Offset(left + width * 0.5f, top + height * 0.56f)
+            )
+        }
         TileType.STAIRS_DOWN, TileType.STAIRS_UP -> {
             val stepColor = Color(0xFF565A64).copy(alpha = shade)
             for (s in 0..3) {
@@ -365,18 +384,26 @@ private fun DrawScope.drawMonsterSprite(
     val bodyH = maxHeight * 0.52f
     val bodyTop = bottomY - bodyH - maxHeight * 0.14f
 
+    val (bodyColor, headColor, eyeColor) = when (monster.kind) {
+        "crawler" -> Triple(Color(0xFF4D7C4F), Color(0xFF669B69), Color(0xFFFFE066))
+        "wraith" -> Triple(Color(0xFF4A3D7A), Color(0xFF7C6BC4), Color(0xFF5CE1E6))
+        "golem" -> Triple(Color(0xFF8C6E4F), Color(0xFFA88966), Color(0xFFFF9F1C))
+        "warden" -> Triple(Color(0xFF7A2838), Color(0xFFB53B4E), Color(0xFFFFD166))
+        else -> Triple(Color(0xFF7B8394), Color(0xFF8F98AA), Color(0xFFFF4D4D))
+    }
+
     // Armored torso & shoulders
     drawRect(
-        color = Color(0xFF7B8394).copy(alpha = shade),
+        color = bodyColor.copy(alpha = shade),
         topLeft = Offset(centerX - bodyW * 0.5f, bodyTop),
         size = Size(bodyW, bodyH)
     )
     // Helm + glowing eyes
     val headR = bodyW * 0.34f
     val headY = bodyTop - headR * 0.85f
-    drawCircle(Color(0xFF8F98AA).copy(alpha = shade), radius = headR, center = Offset(centerX, headY))
-    drawCircle(Color(0xFFFF4D4D), radius = headR * 0.18f, center = Offset(centerX - headR * 0.32f, headY))
-    drawCircle(Color(0xFFFF4D4D), radius = headR * 0.18f, center = Offset(centerX + headR * 0.32f, headY))
+    drawCircle(headColor.copy(alpha = shade), radius = headR, center = Offset(centerX, headY))
+    drawCircle(eyeColor, radius = headR * 0.18f, center = Offset(centerX - headR * 0.32f, headY))
+    drawCircle(eyeColor, radius = headR * 0.18f, center = Offset(centerX + headR * 0.32f, headY))
 
     // Blade raised on right side
     drawRect(

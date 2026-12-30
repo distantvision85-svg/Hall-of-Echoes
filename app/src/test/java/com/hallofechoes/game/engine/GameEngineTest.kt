@@ -212,4 +212,57 @@ class GameEngineTest {
         val restored = SaveSerializer.deserialize(raw).getOrThrow()
         assertEquals(original, restored)
     }
+
+    @Test
+    fun stairsAndPitDropTransitionBetweenFloorsAndFountainRefreshesParty() {
+        val level1 = DungeonLevel(
+            levelIndex = 0, name = "Floor 1", width = 4, height = 4,
+            tiles = listOf(
+                DungeonTile(1, 0, TileType.FOUNTAIN),
+                DungeonTile(1, 1, TileType.FLOOR),
+                DungeonTile(2, 1, TileType.STAIRS_DOWN),
+                DungeonTile(1, 2, TileType.PIT, pitOpen = true)
+            )
+        )
+        val level2 = DungeonLevel(
+            levelIndex = 1, name = "Floor 2", width = 4, height = 4,
+            tiles = listOf(
+                DungeonTile(2, 1, TileType.STAIRS_UP),
+                DungeonTile(1, 1, TileType.FLOOR),
+                DungeonTile(1, 2, TileType.FLOOR)
+            ),
+            floorItems = listOf(
+                FloorItem(Item("relic_echo_crown", "Crown of Echoes", ItemCategory.MISC, 1.0f), x = 1, y = 2)
+            )
+        )
+        val champ = Champion("c1", "Torin", "Vanguard", hp = 50, maxHp = 80, stamina = 80, maxStamina = 80, mana = 20, maxMana = 20, water = 200)
+        var s = GameState(partyX = 1, partyY = 1, partyFacing = Direction.NORTH, champions = listOf(champ), levels = listOf(level1, level2))
+
+        // Drink from Fountain at (1,0)
+        assertTrue(GameEngine.facingFountain(s))
+        s = GameEngine.interactAhead(s)
+        assertEquals(1024, s.champions[0].water)
+        assertEquals(60, s.champions[0].hp)
+
+        // Descend STAIRS_DOWN at (2,1) -> Floor 2 STAIRS_UP (2,1)
+        s = GameEngine.moveParty(s, Direction.EAST)
+        assertEquals(1, s.currentLevelIndex)
+        assertEquals(2, s.partyX)
+
+        // Step off stairs, then ascend back to Floor 1
+        s = GameEngine.moveParty(s, Direction.WEST)
+        s = GameEngine.moveParty(s, Direction.EAST)
+        assertEquals(0, s.currentLevelIndex)
+
+        // Drop through PIT at (1,2) -> lands on Floor 2 at (1,2), then claim Crown of Echoes
+        s = GameEngine.moveParty(s, Direction.WEST)
+        s = GameEngine.moveParty(s, Direction.SOUTH)
+        assertEquals(1, s.currentLevelIndex)
+        assertEquals(1, s.partyX)
+        assertEquals(2, s.partyY)
+        assertFalse(s.hasWon)
+
+        s = GameEngine.interactAhead(s)
+        assertTrue(s.hasWon)
+    }
 }

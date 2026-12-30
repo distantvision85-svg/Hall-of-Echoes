@@ -1,0 +1,321 @@
+{
+  "levelIndex": 2,
+  "name": "Level 3: Sunken Aqueduct",
+  "width": 8,
+  "height": 6,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "type": "WALL",
+      "hasTorchSconce": true
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "type": "FOUNTAIN"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "type": "TELEPORTER",
+      "teleportDestX": 5,
+      "teleportDestY": 1
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "type": "ILLUSORY_WALL",
+      "illusoryVisible": true
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "type": "DOOR",
+      "doorState": "CLOSED",
+      "doorProgress": 0
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "type": "STAIRS_UP"
+    },
+    {
+      "x": 2,
+      "y": 4,
+      "type": "FLOOR"
+    },
+    {
+      "x": 3,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 4,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "type": "STAIRS_DOWN"
+    },
+    {
+      "x": 7,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 7,
+      "y": 5,
+      "type": "WALL"
+    }
+  ],
+  "actuators": [
+    {
+      "id": "plate_aqueduct_gate",
+      "x": 6,
+      "y": 2,
+      "trigger": "PARTY_STEP",
+      "action": "OPEN_DOOR",
+      "targetX": 5,
+      "targetY": 3,
+      "delayTicks": 0
+    }
+  ],
+  "floorItems": [
+    {
+      "item": {
+        "id": "arm_steel_shield",
+        "name": "Aqueduct Buckler",
+        "category": "ARMOR",
+        "weightKg": 2.6,
+        "defensePower": 10,
+        "preferredSlot": "LEFT_HAND"
+      },
+      "x": 4,
+      "y": 2,
+      "subTile": "NE"
+    },
+    {
+      "item": {
+        "id": "flask_aqueduct_1",
+        "name": "Empty Flask",
+        "category": "FLASK",
+        "weightKg": 0.2
+      },
+      "x": 4,
+      "y": 4,
+      "subTile": "SW"
+    }
+  ],
+  "monsters": [
+    {
+      "id": "mob_wraith_1",
+      "kind": "wraith",
+      "name": "Mist Wraith",
+      "x": 2,
+      "y": 1,
+      "subTile": "NE",
+      "facing": "SOUTH",
+      "hp": 65,
+      "maxHp": 65,
+      "attackDamage": 13,
+      "baseMoveInterval": 6
+    },
+    {
+      "id": "mob_wraith_2",
+      "kind": "wraith",
+      "name": "Hollow Shade",
+      "x": 6,
+      "y": 3,
+      "subTile": "NW",
+      "facing": "NORTH",
+      "hp": 72,
+      "maxHp": 72,
+      "attackDamage": 14,
+      "baseMoveInterval": 6
+    }
+  ],
+  "mirrors": []
+}

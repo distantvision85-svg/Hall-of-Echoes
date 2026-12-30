@@ -57,6 +57,7 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
     }
 
     val mirrorAhead = GameEngine.facingMirror(state)
+    val fountainAhead = GameEngine.facingFountain(state)
 
     Column(
         modifier = Modifier
@@ -110,6 +111,30 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Awaken Echo: ${mirrorAhead.champion.name} (${mirrorAhead.champion.title})")
+            }
+        }
+
+        if (fountainAhead) {
+            FilledTonalButton(
+                onClick = { viewModel.interact() },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Drink from Crystal Fountain (Restores Water & HP)")
+            }
+        }
+
+        if (state.hasWon) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF2D2514)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    "VICTORY — Crown of Echoes Claimed! Keep exploring or save your party.",
+                    color = Color(0xFFFFD166),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(8.dp)
+                )
             }
         }
 

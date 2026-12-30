@@ -1,0 +1,333 @@
+{
+  "levelIndex": 3,
+  "name": "Level 4: Clockwork Vault",
+  "width": 8,
+  "height": 6,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "type": "WALL",
+      "hasTorchSconce": true
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "type": "WALL",
+      "hasTorchSconce": true
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "type": "STAIRS_DOWN"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "type": "DOOR",
+      "doorState": "CLOSED",
+      "doorProgress": 0
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "type": "PIT",
+      "pitOpen": true
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 4,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "type": "STAIRS_UP"
+    },
+    {
+      "x": 7,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 7,
+      "y": 5,
+      "type": "WALL"
+    }
+  ],
+  "actuators": [
+    {
+      "id": "switch_vault_pit_bridge",
+      "x": 2,
+      "y": 2,
+      "wallFacing": "SOUTH",
+      "trigger": "WALL_SWITCH",
+      "action": "TOGGLE_PIT",
+      "targetX": 3,
+      "targetY": 2,
+      "delayTicks": 0
+    },
+    {
+      "id": "keyhole_vault_descent",
+      "x": 2,
+      "y": 0,
+      "wallFacing": "SOUTH",
+      "trigger": "KEYHOLE",
+      "action": "OPEN_DOOR",
+      "targetX": 2,
+      "targetY": 1,
+      "requiredItemId": "key_obsidian_vault",
+      "delayTicks": 0
+    }
+  ],
+  "floorItems": [
+    {
+      "item": {
+        "id": "key_obsidian_vault",
+        "name": "Obsidian Vault Key",
+        "category": "KEY",
+        "weightKg": 0.2
+      },
+      "x": 1,
+      "y": 4,
+      "subTile": "NW"
+    },
+    {
+      "item": {
+        "id": "wpn_runeblade",
+        "name": "Astral Claymore",
+        "category": "WEAPON",
+        "weightKg": 3.8,
+        "attackPower": 26,
+        "preferredSlot": "RIGHT_HAND"
+      },
+      "x": 6,
+      "y": 1,
+      "subTile": "NE"
+    }
+  ],
+  "monsters": [
+    {
+      "id": "mob_golem_1",
+      "kind": "golem",
+      "name": "Clockwork Golem",
+      "x": 4,
+      "y": 3,
+      "subTile": "NE",
+      "facing": "EAST",
+      "hp": 105,
+      "maxHp": 105,
+      "attackDamage": 16,
+      "baseMoveInterval": 9
+    },
+    {
+      "id": "mob_crawler_2",
+      "kind": "crawler",
+      "name": "Vault Stalker",
+      "x": 4,
+      "y": 1,
+      "subTile": "SW",
+      "facing": "EAST",
+      "hp": 68,
+      "maxHp": 68,
+      "attackDamage": 14,
+      "baseMoveInterval": 7
+    }
+  ],
+  "mirrors": []
+}

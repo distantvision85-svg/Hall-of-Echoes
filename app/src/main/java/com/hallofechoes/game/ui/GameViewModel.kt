@@ -96,9 +96,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (saveFile.exists()) {
             SaveSerializer.deserialize(saveFile.readText()).getOrNull()?.let { return it }
         }
-        val levelJson = app.assets.open("dungeons/level_01_hall_of_echoes.json")
-            .bufferedReader().use { it.readText() }
-        val level = json.decodeFromString<DungeonLevel>(levelJson)
+        val levelFiles = listOf(
+            "dungeons/level_01_hall_of_echoes.json",
+            "dungeons/level_02_whispering_crypts.json",
+            "dungeons/level_03_sunken_aqueduct.json",
+            "dungeons/level_04_clockwork_vault.json",
+            "dungeons/level_05_echo_sanctum.json"
+        )
+        val loadedLevels = levelFiles.map { assetPath ->
+            val raw = app.assets.open(assetPath).bufferedReader().use { it.readText() }
+            json.decodeFromString<DungeonLevel>(raw)
+        }
         val starterParty = listOf(
             Champion(
                 id = "echo_1",
@@ -130,7 +138,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             partyY = 1,
             partyFacing = Direction.EAST,
             champions = starterParty,
-            levels = listOf(level)
+            levels = loadedLevels
         )
     }
 }
