@@ -39,7 +39,17 @@ class Phase5ImmersionAndCombatTest {
             strength = 45,
             backpack = listOf(dagger)
         )
-        val foe = Monster("m1", "Stone Sentinel", "sentinel", x = 3, y = 3, hp = 50, maxHp = 50, attackDamage = 8)
+        val foe = Monster(
+            id = "m1",
+            kind = "sentinel",
+            name = "Stone Sentinel",
+            x = 3,
+            y = 3,
+            hp = 50,
+            maxHp = 50,
+            attackDamage = 8,
+            moveCooldownTicks = 5
+        )
         var state = GameState(
             levels = listOf(corridorLevel(listOf(foe))),
             currentLevelIndex = 0,
@@ -64,6 +74,31 @@ class Phase5ImmersionAndCombatTest {
         assertTrue(state.currentLevel.floorItems.any { it.item.id == "iron_dirk" && it.x == 3 && it.y == 3 })
         assertTrue(state.lastDamageText.startsWith("-"))
         assertFalse(state.lastDamageHostile)
+    }
+
+    @Test
+    fun thrownItemDoesNotTunnelThroughApproachingMonster() {
+        val dagger = Item("iron_dirk", "Iron Dirk", ItemCategory.WEAPON, weightKg = 0.8f, attackPower = 9)
+        val champ = Champion("c1", "Vex", "Rogue", hp = 70, maxHp = 70, stamina = 70, maxStamina = 70, mana = 10, maxMana = 10, backpack = listOf(dagger))
+        val foe = Monster(id = "m1", kind = "sentinel", name = "Stone Sentinel", x = 3, y = 3, hp = 50, maxHp = 50, attackDamage = 8, moveCooldownTicks = 0)
+        var state = GameState(
+            levels = listOf(corridorLevel(listOf(foe))),
+            currentLevelIndex = 0,
+            partyX = 1,
+            partyY = 3,
+            partyFacing = Direction.EAST,
+            champions = listOf(champ)
+        )
+
+        state = GameEngine.throwBackpackItem(state, 0, 0)
+        // Tick 1: projectile moves to (2,3), monster steps head-on onto (2,3)
+        state = GameEngine.stepTick(state)
+        // Tick 2: anti-tunneling check catches the collision at (2,3)
+        state = GameEngine.stepTick(state)
+
+        assertTrue(state.projectiles.isEmpty())
+        assertTrue(state.currentLevel.monsters.first().hp < 50)
+        assertTrue(state.currentLevel.floorItems.any { it.item.id == "iron_dirk" && it.x == 2 && it.y == 3 })
     }
 
     @Test
@@ -92,7 +127,7 @@ class Phase5ImmersionAndCombatTest {
     fun meleeStrikePopulatesCombatDamagePopupTelemetry() {
         val sword = Item("iron_blade", "Iron Blade", ItemCategory.WEAPON, weightKg = 2.0f, attackPower = 12)
         val champ = Champion("c1", "Torin", "Vanguard", hp = 80, maxHp = 80, stamina = 80, maxStamina = 80, mana = 10, maxMana = 10, rightHand = sword)
-        val foe = Monster("m1", "Crypt Crawler", "crawler", x = 3, y = 2, hp = 40, maxHp = 40, attackDamage = 7)
+        val foe = Monster(id = "m1", kind = "crawler", name = "Crypt Crawler", x = 3, y = 2, hp = 40, maxHp = 40, attackDamage = 7)
         val state = GameState(
             tick = 12L,
             levels = listOf(corridorLevel(listOf(foe))),

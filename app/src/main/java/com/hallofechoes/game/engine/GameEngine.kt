@@ -1045,6 +1045,34 @@ object GameEngine {
         var wokeUp = false
 
         for (p in state.projectiles) {
+            if (p.fromParty) {
+                val sameTileHitIdx = monsters.indexOfFirst { it.x == p.x && it.y == p.y && it.hp > 0 }
+                if (sameTileHitIdx >= 0) {
+                    val m = monsters[sameTileHitIdx]
+                    val remHp = (m.hp - p.power).coerceAtLeast(0)
+                    p.carriedItem?.let { item ->
+                        floorItems.add(FloorItem(item, x = p.x, y = p.y, subTile = m.subTile))
+                    }
+                    logState = logState.copy(
+                        lastDamageText = "-${p.power}",
+                        lastDamageTick = state.tick,
+                        lastDamageHostile = false
+                    )
+                    if (remHp == 0) {
+                        monsters.removeAt(sameTileHitIdx)
+                        val dropped = lootForDefeatedMonster(m, state.tick)
+                        val dropMsg = if (dropped != null) {
+                            floorItems.add(FloorItem(dropped, x = m.x, y = m.y, subTile = m.subTile))
+                            " Drops ${dropped.name}."
+                        } else ""
+                        logState = appendLog(logState, "${p.name} destroys ${m.name}!$dropMsg")
+                    } else {
+                        monsters[sameTileHitIdx] = m.copy(hp = remHp)
+                        logState = appendLog(logState, "${p.name} hits ${m.name} for ${p.power}.")
+                    }
+                    continue
+                }
+            }
             val nx = p.x + p.direction.dx
             val ny = p.y + p.direction.dy
             val tile = level.tileAt(nx, ny)
