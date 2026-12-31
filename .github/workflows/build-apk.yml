@@ -9,6 +9,8 @@ on:
 jobs:
   build-and-verify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -50,3 +52,36 @@ jobs:
 
       - name: Bundle Play Release AAB
         run: gradle bundlePlayRelease --no-daemon
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(grep 'versionName =' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          TAG="v${VERSION}"
+          mkdir -p dist
+          cp app/build/outputs/apk/github/debug/*.apk "dist/Hall-of-Echoes-${TAG}-android.apk"
+          cp app/build/outputs/bundle/playRelease/*.aab "dist/Hall-of-Echoes-${TAG}-play.aab"
+
+          NOTES=$(cat <<EOF
+          ## Hall of Echoes ${TAG}
+
+          **100% Offline Native Android Dungeon Crawler** (Kotlin + Jetpack Compose, zero network permissions).
+
+          ### Highlights
+          - **5-Floor Connected Labyrinth:** Hall of Echoes, Whispering Crypts, Sunken Aqueduct, Clockwork Vault, and Echo Sanctum (BFS-verified zero soft-locks).
+          - **Declarative UI Blueprint Backend & 5-Biome Graphics Engine:** Distinct architectural masonry, flickering wall sconces, capped atmospheric particles, smooth camera motion, layered monsters, and WCAG-verified theming across every screen and dialog.
+          - **24-Rune Magic & Alchemy:** 16 spells, Empty-Flask potion brewing, 4-champion party recruitment, fog-of-war automap, 3-slot offline saves, procedural 16-bit PCM audio, and the Arcane Cheat Menu.
+
+          ### Downloads
+          - **\`Hall-of-Echoes-${TAG}-android.apk\`** — Ready to sideload directly on Android (Android 8.0+ / API 26+).
+          - **\`Hall-of-Echoes-${TAG}-play.aab\`** — Play Store App Bundle.
+          EOF
+          )
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --clobber
+          else
+            gh release create "${TAG}" dist/*               --title "Hall of Echoes ${TAG}"               --notes "${NOTES}"
+          fi
