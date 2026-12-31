@@ -116,7 +116,7 @@ object GameEngine {
                 stamina = (champ.stamina - 4).coerceAtLeast(0),
                 actionCooldownTicks = 6
             )
-            .awardSkillXp(HiddenSkill.THROW, 18L, state.isInCombatXpWindow())
+            .awardSkillXp(HiddenSkill.THROW, 18L, state.isInCombatXpWindow(), state.cheats.boostedXp)
         val champs = state.champions.toMutableList().apply { this[champIndex] = updatedChamp }
         val throwPower = (item.attackPower + champ.strength / 5 + updatedChamp.hiddenSkillLevel(HiddenSkill.THROW) * 2 + 4).coerceAtLeast(5)
         val proj = Projectile(
