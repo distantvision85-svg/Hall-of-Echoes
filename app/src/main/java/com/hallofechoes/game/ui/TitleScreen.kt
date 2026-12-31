@@ -1,6 +1,8 @@
 package com.hallofechoes.game.ui
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -11,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -25,6 +28,7 @@ fun TitleScreen(
     onDeleteSlot: (Int) -> Unit
 ) {
     val bp = LocalUiBlueprint.current
+    val art = LocalArtBank.current
     val tokens = bp.tokens
     val biome = bp.biomeForLevel(0)
     val touchH = bp.layout.minTouchTargetDp.dp
@@ -32,6 +36,17 @@ fun TitleScreen(
     val hasAnySave = saveSlots.any { it.exists }
     var showLoadDialog by remember { mutableStateOf(false) }
     var showQuickGuide by remember { mutableStateOf(false) }
+
+    val flickerTransition = rememberInfiniteTransition(label = "titleTorchFlicker")
+    val torchPulse by flickerTransition.animateFloat(
+        initialValue = 0.72f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1150, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "torchPulse"
+    )
 
     if (showLoadDialog) {
         SaveSlotsDialog(
@@ -56,31 +71,65 @@ fun TitleScreen(
             .fillMaxSize()
             .background(tokens.shellBg)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(tokens.surfaceBg, tokens.screenBg)
-                )
+        if (art.titleBg != null) {
+            Image(
+                bitmap = art.titleBg,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
             )
-            drawRect(tokens.elevatedSurfaceBg, Offset(w * 0.08f, h * 0.14f), Size(w * 0.14f, h * 0.72f))
-            drawRect(tokens.elevatedSurfaceBg, Offset(w * 0.78f, h * 0.14f), Size(w * 0.14f, h * 0.72f))
-            drawRect(tokens.buttonFill, Offset(w * 0.06f, h * 0.10f), Size(w * 0.88f, h * 0.07f))
-
-            val leftTorch = Offset(w * 0.15f, h * 0.34f)
-            val rightTorch = Offset(w * 0.85f, h * 0.34f)
-            listOf(leftTorch, rightTorch).forEach { pos ->
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(biome.torchGlow.copy(alpha = 0.42f), Color.Transparent),
-                        center = pos,
-                        radius = w * 0.34f
-                    ),
-                    radius = w * 0.34f,
-                    center = pos
+            art.titleEmissive?.let { emissive ->
+                Image(
+                    bitmap = emissive,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alpha = torchPulse,
+                    modifier = Modifier.fillMaxSize()
                 )
-                drawCircle(tokens.accentPrimary, radius = 10f, center = pos)
+            }
+            // High-contrast top/bottom atmospheric scrim so typography & buttons stay WCAG-legible
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.0f to tokens.screenBg.copy(alpha = 0.78f),
+                                0.28f to tokens.screenBg.copy(alpha = 0.18f),
+                                0.56f to tokens.screenBg.copy(alpha = 0.22f),
+                                1.0f to tokens.screenBg.copy(alpha = 0.88f)
+                            )
+                        )
+                    )
+            )
+        } else {
+            // Graceful procedural fallback if bitmap assets are unavailable
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(tokens.surfaceBg, tokens.screenBg)
+                    )
+                )
+                drawRect(tokens.elevatedSurfaceBg, Offset(w * 0.08f, h * 0.14f), Size(w * 0.14f, h * 0.72f))
+                drawRect(tokens.elevatedSurfaceBg, Offset(w * 0.78f, h * 0.14f), Size(w * 0.14f, h * 0.72f))
+                drawRect(tokens.buttonFill, Offset(w * 0.06f, h * 0.10f), Size(w * 0.88f, h * 0.07f))
+
+                val leftTorch = Offset(w * 0.15f, h * 0.34f)
+                val rightTorch = Offset(w * 0.85f, h * 0.34f)
+                listOf(leftTorch, rightTorch).forEach { pos ->
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(biome.torchGlow.copy(alpha = 0.42f * torchPulse), Color.Transparent),
+                            center = pos,
+                            radius = w * 0.34f
+                        ),
+                        radius = w * 0.34f,
+                        center = pos
+                    )
+                    drawCircle(tokens.accentPrimary, radius = 10f, center = pos)
+                }
             }
         }
 
@@ -91,7 +140,7 @@ fun TitleScreen(
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
@@ -105,7 +154,7 @@ fun TitleScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "A 5-Floor Real-Time Grid Dungeon Crawler",
-                    color = tokens.textMuted,
+                    color = tokens.textPrimary,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center
                 )

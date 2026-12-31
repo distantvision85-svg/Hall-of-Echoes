@@ -101,6 +101,56 @@ for kt in sorted(UI_DIR.glob("*.kt")):
     if matches:
         errors.append(f"{kt.name}: contains {len(matches)} hardcoded Color(0x...) literal(s); bind to LocalUiBlueprint instead")
 
+
+# Art manifest & WebP asset budget validation (v1.2.0+)
+art_manifest_rel = bp.get("artManifest")
+if art_manifest_rel:
+    manifest_file = Path("app/src/main/assets") / art_manifest_rel
+    if not manifest_file.exists():
+        errors.append(f"Art manifest missing: {manifest_file}")
+    else:
+        am = json.loads(manifest_file.read_text(encoding="utf-8"))
+        total_art_bytes = [0]
+        def check_asset(rel_path, max_dim, label):
+            if not rel_path:
+                return
+            fp = Path("app/src/main/assets") / rel_path
+            if not fp.exists():
+                errors.append(f"Art asset missing ({label}): {fp}")
+            else:
+                total_art_bytes[0] += fp.stat().st_size
+
+        t_entry = am.get("title", {})
+        check_asset(t_entry.get("path"), 1024, "title")
+        check_asset(t_entry.get("emissivePath"), 1024, "title_emissive")
+        if t_entry.get("height", 0) > 1024 or t_entry.get("width", 0) > 1024:
+            errors.append("Title backdrop exceeds 1024px budget")
+
+        d_entry = am.get("door", {})
+        check_asset(d_entry.get("path"), 512, "door")
+
+        for bname, bentry in am.get("biomes", {}).items():
+            check_asset(bentry.get("wallPath"), 512, f"biome:{bname}")
+            check_asset(bentry.get("emissivePath"), 512, f"biome:{bname}_emissive")
+            if max(bentry.get("width", 0), bentry.get("height", 0)) > 512:
+                errors.append(f"Biome texture {bname} exceeds 512px budget")
+
+        for mname, mentry in am.get("monsters", {}).items():
+            check_asset(mentry.get("path"), 512, f"monster:{mname}")
+            check_asset(mentry.get("emissivePath"), 512, f"monster:{mname}_emissive")
+            if max(mentry.get("width", 0), mentry.get("height", 0)) > 512:
+                errors.append(f"Monster sprite {mname} exceeds 512px budget")
+
+        for iname, ientry in am.get("items", {}).items():
+            check_asset(ientry.get("path"), 512, f"item:{iname}")
+            check_asset(ientry.get("emissivePath"), 512, f"item:{iname}_emissive")
+
+        for pname, pentry in am.get("portraits", {}).items():
+            check_asset(pentry.get("path"), 512, f"portrait:{pname}")
+
+        if total_art_bytes[0] > 15 * 1024 * 1024:
+            errors.append(f"Total art bundle {total_art_bytes[0]} bytes exceeds 15 MB budget")
+
 if errors:
     for e in errors:
         print("ERROR:", e)

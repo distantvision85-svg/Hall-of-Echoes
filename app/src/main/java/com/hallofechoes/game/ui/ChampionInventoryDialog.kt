@@ -1,5 +1,6 @@
 package com.hallofechoes.game.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -7,6 +8,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -22,15 +26,32 @@ fun ChampionInventoryDialog(
     onDismiss: () -> Unit
 ) {
     val tokens = LocalUiBlueprint.current.tokens
+    val art = LocalArtBank.current
+    val portraitBmp = art.portrait(champion.name)
+    val deadFilter = if (champion.isAlive) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = tokens.modalCard,
         title = {
-            Column {
-                Text("${champion.name} — ${champion.title}", color = tokens.accentPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                val loadText = String.format("%.1f / %.1f kg%s", champion.totalLoadKg(), champion.maxCarryKg(), if (champion.isOverburdened()) " (HEAVY)" else "")
-                Text("DEF ${champion.totalDefense()}  •  Load $loadText", fontSize = 12.sp, color = tokens.textMuted)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (portraitBmp != null) {
+                    Image(
+                        bitmap = portraitBmp,
+                        contentDescription = champion.name,
+                        contentScale = ContentScale.Fit,
+                        colorFilter = deadFilter,
+                        modifier = Modifier.size(48.dp)
+                    )
+                }
+                Column {
+                    Text("${champion.name} — ${champion.title}", color = tokens.accentPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    val loadText = String.format("%.1f / %.1f kg%s", champion.totalLoadKg(), champion.maxCarryKg(), if (champion.isOverburdened()) " (HEAVY)" else "")
+                    Text("DEF ${champion.totalDefense()}  •  Load $loadText", fontSize = 12.sp, color = tokens.textMuted)
+                }
             }
         },
         text = {
@@ -63,12 +84,27 @@ fun ChampionInventoryDialog(
                 Text("Equipped Gear", color = tokens.accentPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 for (slot in EquipmentSlot.entries) {
                     val equipped = champion.equippedItem(slot)
+                    val itemArt = equipped?.let { art.itemSprite(it) }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("${slot.name}: ${equipped?.name ?: "Empty"}", color = tokens.textPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            if (itemArt != null) {
+                                Image(
+                                    bitmap = itemArt.bitmap,
+                                    contentDescription = equipped.name,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Text("${slot.name}: ${equipped?.name ?: "Empty"}", color = tokens.textPrimary, fontSize = 12.sp)
+                        }
                         if (equipped != null) {
                             TextButton(onClick = { onUnequip(slot) }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
                                 Text("Stow", color = tokens.accentSecondary, fontSize = 11.sp)
@@ -83,14 +119,29 @@ fun ChampionInventoryDialog(
                     Text("Backpack is empty.", fontSize = 12.sp, color = tokens.textMuted)
                 } else {
                     champion.backpack.forEachIndexed { idx, item ->
+                        val itemArt = art.itemSprite(item)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.name, color = tokens.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                Text("${item.category.name} • ${item.weightKg} kg", fontSize = 11.sp, color = tokens.textMuted)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                if (itemArt != null) {
+                                    Image(
+                                        bitmap = itemArt.bitmap,
+                                        contentDescription = item.name,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                                Column {
+                                    Text(item.name, color = tokens.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    Text("${item.category.name} • ${item.weightKg} kg", fontSize = 11.sp, color = tokens.textMuted)
+                                }
                             }
                             if (item.category in setOf(ItemCategory.FOOD, ItemCategory.WATER, ItemCategory.POTION)) {
                                 TextButton(onClick = { onConsume(idx) }, contentPadding = PaddingValues(horizontal = 6.dp)) {

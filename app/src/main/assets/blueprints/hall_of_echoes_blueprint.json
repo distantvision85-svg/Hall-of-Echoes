@@ -1,6 +1,6 @@
 {
   "blueprintId": "hall_of_echoes_torchlit_stone",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "displayName": "Torchlit Stone & Arcane Bronze",
   "tokens": {
     "shellBg": "#0E1016",
@@ -120,5 +120,6 @@
       "particleColor": "#FFE082",
       "particleKind": "RUNES"
     }
-  ]
+  ],
+  "artManifest": "art/asset_manifest.json"
 }

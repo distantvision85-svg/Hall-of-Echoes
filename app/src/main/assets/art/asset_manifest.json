@@ -1,0 +1,187 @@
+{
+  "schemaVersion": "1.2.0",
+  "title": {
+    "path": "art/title/title_archway_bg.webp",
+    "emissivePath": "art/title/title_archway_emissive.webp",
+    "width": 576,
+    "height": 1024,
+    "bytes": 82260
+  },
+  "biomes": {
+    "ASHLAR": {
+      "wallPath": "art/biomes/wall_ashlar.webp",
+      "emissivePath": null,
+      "width": 384,
+      "height": 384,
+      "bytes": 28706
+    },
+    "CRYPT": {
+      "wallPath": "art/biomes/wall_crypt.webp",
+      "emissivePath": null,
+      "width": 384,
+      "height": 384,
+      "bytes": 28104
+    },
+    "AQUEDUCT": {
+      "wallPath": "art/biomes/wall_aqueduct.webp",
+      "emissivePath": null,
+      "width": 384,
+      "height": 384,
+      "bytes": 24104
+    },
+    "CLOCKWORK": {
+      "wallPath": "art/biomes/wall_clockwork.webp",
+      "emissivePath": null,
+      "width": 384,
+      "height": 384,
+      "bytes": 28520
+    },
+    "SANCTUM": {
+      "wallPath": "art/biomes/wall_sanctum.webp",
+      "emissivePath": null,
+      "width": 384,
+      "height": 384,
+      "bytes": 34832
+    }
+  },
+  "door": {
+    "path": "art/biomes/door_ironbound.webp",
+    "width": 384,
+    "height": 384,
+    "bytes": 22060
+  },
+  "monsters": {
+    "sentinel": {
+      "path": "art/monsters/enemy_sentinel.webp",
+      "emissivePath": null,
+      "width": 262,
+      "height": 448,
+      "anchorX": 0.418,
+      "anchorY": 0.989,
+      "scaleRatio": 0.92,
+      "bytes": 29958
+    },
+    "crawler": {
+      "path": "art/monsters/enemy_crawler.webp",
+      "emissivePath": "art/monsters/enemy_crawler_emissive.webp",
+      "width": 327,
+      "height": 244,
+      "anchorX": 0.478,
+      "anchorY": 0.975,
+      "scaleRatio": 0.68,
+      "bytes": 15256
+    },
+    "wraith": {
+      "path": "art/monsters/enemy_wraith.webp",
+      "emissivePath": null,
+      "width": 223,
+      "height": 350,
+      "anchorX": 0.487,
+      "anchorY": 0.986,
+      "scaleRatio": 0.88,
+      "bytes": 12238
+    },
+    "golem": {
+      "path": "art/monsters/enemy_golem.webp",
+      "emissivePath": "art/monsters/enemy_golem_emissive.webp",
+      "width": 295,
+      "height": 371,
+      "anchorX": 0.504,
+      "anchorY": 0.987,
+      "scaleRatio": 0.96,
+      "bytes": 26456
+    },
+    "warden": {
+      "path": "art/monsters/enemy_warden.webp",
+      "emissivePath": null,
+      "width": 258,
+      "height": 448,
+      "anchorX": 0.528,
+      "anchorY": 0.989,
+      "scaleRatio": 1.0,
+      "bytes": 34610
+    }
+  },
+  "items": {
+    "weapon": {
+      "path": "art/items/item_weapon.webp",
+      "emissivePath": null,
+      "width": 192,
+      "height": 191,
+      "anchorX": 0.588,
+      "anchorY": 0.984,
+      "bytes": 8398
+    },
+    "torch": {
+      "path": "art/items/item_torch.webp",
+      "emissivePath": "art/items/item_torch_emissive.webp",
+      "width": 159,
+      "height": 192,
+      "anchorX": 0.598,
+      "anchorY": 0.984,
+      "bytes": 6888
+    },
+    "potion": {
+      "path": "art/items/item_potion.webp",
+      "emissivePath": "art/items/item_potion_emissive.webp",
+      "width": 116,
+      "height": 192,
+      "anchorX": 0.506,
+      "anchorY": 0.984,
+      "bytes": 9390
+    },
+    "key": {
+      "path": "art/items/item_key.webp",
+      "emissivePath": null,
+      "width": 183,
+      "height": 192,
+      "anchorX": 0.531,
+      "anchorY": 0.984,
+      "bytes": 9660
+    },
+    "runeblade": {
+      "path": "art/items/item_runeblade.webp",
+      "emissivePath": null,
+      "width": 179,
+      "height": 192,
+      "anchorX": 0.531,
+      "anchorY": 0.984,
+      "bytes": 7556
+    },
+    "crown": {
+      "path": "art/items/item_crown.webp",
+      "emissivePath": null,
+      "width": 192,
+      "height": 165,
+      "anchorX": 0.497,
+      "anchorY": 0.982,
+      "bytes": 15194
+    }
+  },
+  "portraits": {
+    "torin": {
+      "path": "art/portraits/portrait_torin.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 12636
+    },
+    "lyra": {
+      "path": "art/portraits/portrait_lyra.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 11314
+    },
+    "kael": {
+      "path": "art/portraits/portrait_kael.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 10888
+    },
+    "mira": {
+      "path": "art/portraits/portrait_mira.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 12806
+    }
+  }
+}

@@ -1,6 +1,7 @@
 package com.hallofechoes.game.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,6 +10,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -21,6 +25,7 @@ import com.hallofechoes.game.engine.SoundEvent
 @Composable
 fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {}) {
     val bp = LocalUiBlueprint.current
+    val art = LocalArtBank.current
     val tokens = bp.tokens
     val touchH = bp.layout.minTouchTargetDp.dp
     val gap = bp.layout.minControlGapDp.dp
@@ -167,13 +172,28 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Text(
-                            text = champ.name,
-                            color = if (champ.isAlive) tokens.textPrimary else tokens.danger,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            maxLines = 1
-                        )
+                        val portraitBmp = art.portrait(champ.name)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (portraitBmp != null) {
+                                Image(
+                                    bitmap = portraitBmp,
+                                    contentDescription = champ.name,
+                                    contentScale = ContentScale.Fit,
+                                    colorFilter = if (champ.isAlive) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                            Text(
+                                text = champ.name,
+                                color = if (champ.isAlive) tokens.textPrimary else tokens.danger,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
