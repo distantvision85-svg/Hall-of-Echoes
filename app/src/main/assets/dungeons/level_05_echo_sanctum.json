@@ -1,8 +1,8 @@
 {
   "levelIndex": 4,
   "name": "Level 5: The Echo Sanctum",
-  "width": 8,
-  "height": 6,
+  "width": 12,
+  "height": 10,
   "tiles": [
     {
       "x": 0,
@@ -17,18 +17,17 @@
     {
       "x": 2,
       "y": 0,
-      "type": "FOUNTAIN"
+      "type": "WALL"
     },
     {
       "x": 3,
       "y": 0,
-      "type": "WALL"
+      "type": "FOUNTAIN"
     },
     {
       "x": 4,
       "y": 0,
-      "type": "WALL",
-      "hasTorchSconce": true
+      "type": "WALL"
     },
     {
       "x": 5,
@@ -47,9 +46,30 @@
       "type": "WALL"
     },
     {
+      "x": 8,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 11,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
       "x": 0,
       "y": 1,
-      "type": "WALL"
+      "type": "WALL",
+      "hasTorchSconce": true
     },
     {
       "x": 1,
@@ -69,96 +89,136 @@
     {
       "x": 4,
       "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 11,
+      "y": 1,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 9,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 10,
+      "y": 2,
+      "type": "FLOOR"
+    },
+    {
+      "x": 11,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 3,
       "type": "DOOR",
       "doorState": "CLOSED",
       "doorProgress": 0
     },
     {
-      "x": 5,
-      "y": 1,
-      "type": "FLOOR"
-    },
-    {
-      "x": 6,
-      "y": 1,
-      "type": "FLOOR"
-    },
-    {
-      "x": 7,
-      "y": 1,
-      "type": "WALL"
-    },
-    {
-      "x": 0,
-      "y": 2,
-      "type": "WALL"
-    },
-    {
-      "x": 1,
-      "y": 2,
-      "type": "FLOOR"
-    },
-    {
-      "x": 2,
-      "y": 2,
-      "type": "WALL"
-    },
-    {
-      "x": 3,
-      "y": 2,
-      "type": "FLOOR"
-    },
-    {
-      "x": 4,
-      "y": 2,
-      "type": "WALL"
-    },
-    {
-      "x": 5,
-      "y": 2,
-      "type": "FLOOR"
-    },
-    {
-      "x": 6,
-      "y": 2,
-      "type": "FLOOR"
-    },
-    {
-      "x": 7,
-      "y": 2,
-      "type": "WALL"
-    },
-    {
-      "x": 0,
-      "y": 3,
-      "type": "WALL"
-    },
-    {
-      "x": 1,
-      "y": 3,
-      "type": "FLOOR"
-    },
-    {
-      "x": 2,
-      "y": 3,
-      "type": "FLOOR"
-    },
-    {
-      "x": 3,
-      "y": 3,
-      "type": "FLOOR"
-    },
-    {
-      "x": 4,
-      "y": 3,
-      "type": "FLOOR"
-    },
-    {
-      "x": 5,
-      "y": 3,
-      "type": "FLOOR"
-    },
-    {
       "x": 6,
       "y": 3,
       "type": "FLOOR"
@@ -166,7 +226,28 @@
     {
       "x": 7,
       "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 9,
+      "y": 3,
       "type": "WALL"
+    },
+    {
+      "x": 10,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 11,
+      "y": 3,
+      "type": "WALL",
+      "hasTorchSconce": true
     },
     {
       "x": 0,
@@ -176,7 +257,7 @@
     {
       "x": 1,
       "y": 4,
-      "type": "WALL"
+      "type": "FLOOR"
     },
     {
       "x": 2,
@@ -196,12 +277,12 @@
     {
       "x": 5,
       "y": 4,
-      "type": "FLOOR"
+      "type": "WALL"
     },
     {
       "x": 6,
       "y": 4,
-      "type": "FLOOR"
+      "type": "WALL"
     },
     {
       "x": 7,
@@ -209,14 +290,35 @@
       "type": "WALL"
     },
     {
+      "x": 8,
+      "y": 4,
+      "type": "FLOOR"
+    },
+    {
+      "x": 9,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 10,
+      "y": 4,
+      "type": "FLOOR"
+    },
+    {
+      "x": 11,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
       "x": 0,
       "y": 5,
-      "type": "WALL"
+      "type": "WALL",
+      "hasTorchSconce": true
     },
     {
       "x": 1,
       "y": 5,
-      "type": "WALL"
+      "type": "FLOOR"
     },
     {
       "x": 2,
@@ -226,38 +328,313 @@
     {
       "x": 3,
       "y": 5,
-      "type": "WALL"
+      "type": "FLOOR"
     },
     {
       "x": 4,
       "y": 5,
-      "type": "WALL"
+      "type": "FLOOR"
     },
     {
       "x": 5,
       "y": 5,
-      "type": "WALL"
+      "type": "FLOOR"
     },
     {
       "x": 6,
       "y": 5,
-      "type": "WALL"
+      "type": "FLOOR"
     },
     {
       "x": 7,
       "y": 5,
+      "type": "FLOOR"
+    },
+    {
+      "x": 8,
+      "y": 5,
+      "type": "FLOOR"
+    },
+    {
+      "x": 9,
+      "y": 5,
+      "type": "DOOR",
+      "doorState": "CLOSED",
+      "doorProgress": 0
+    },
+    {
+      "x": 10,
+      "y": 5,
+      "type": "FLOOR"
+    },
+    {
+      "x": 11,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 6,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 6,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 6,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 6,
+      "type": "FLOOR"
+    },
+    {
+      "x": 4,
+      "y": 6,
+      "type": "WALL",
+      "hasTorchSconce": true
+    },
+    {
+      "x": 5,
+      "y": 6,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 6,
+      "type": "WALL"
+    },
+    {
+      "x": 7,
+      "y": 6,
+      "type": "WALL"
+    },
+    {
+      "x": 8,
+      "y": 6,
+      "type": "FLOOR"
+    },
+    {
+      "x": 9,
+      "y": 6,
+      "type": "WALL"
+    },
+    {
+      "x": 10,
+      "y": 6,
+      "type": "FLOOR"
+    },
+    {
+      "x": 11,
+      "y": 6,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 7,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 7,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "type": "FLOOR"
+    },
+    {
+      "x": 3,
+      "y": 7,
+      "type": "FLOOR"
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 7,
+      "type": "FLOOR"
+    },
+    {
+      "x": 6,
+      "y": 7,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 7,
+      "type": "FLOOR"
+    },
+    {
+      "x": 8,
+      "y": 7,
+      "type": "FLOOR"
+    },
+    {
+      "x": 9,
+      "y": 7,
+      "type": "WALL"
+    },
+    {
+      "x": 10,
+      "y": 7,
+      "type": "FLOOR"
+    },
+    {
+      "x": 11,
+      "y": 7,
+      "type": "WALL",
+      "hasTorchSconce": true
+    },
+    {
+      "x": 0,
+      "y": 8,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 8,
+      "type": "WALL"
+    },
+    {
+      "x": 2,
+      "y": 8,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 8,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 8,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 8,
+      "type": "FLOOR"
+    },
+    {
+      "x": 6,
+      "y": 8,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 8,
+      "type": "FLOOR"
+    },
+    {
+      "x": 8,
+      "y": 8,
+      "type": "FLOOR"
+    },
+    {
+      "x": 9,
+      "y": 8,
+      "type": "FLOOR"
+    },
+    {
+      "x": 10,
+      "y": 8,
+      "type": "FLOOR"
+    },
+    {
+      "x": 11,
+      "y": 8,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 2,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 7,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 8,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 9,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 10,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 11,
+      "y": 9,
       "type": "WALL"
     }
   ],
   "actuators": [
     {
-      "id": "plate_sanctum_doors",
-      "x": 3,
-      "y": 1,
+      "id": "plate_l5_outer",
+      "x": 4,
+      "y": 3,
       "trigger": "PARTY_STEP",
       "action": "OPEN_DOOR",
-      "targetX": 4,
-      "targetY": 1,
+      "targetX": 5,
+      "targetY": 3,
+      "delayTicks": 0
+    },
+    {
+      "id": "switch_l5_sanctum",
+      "x": 7,
+      "y": 6,
+      "wallFacing": "NORTH",
+      "trigger": "WALL_SWITCH",
+      "action": "OPEN_DOOR",
+      "targetX": 9,
+      "targetY": 5,
       "delayTicks": 0
     }
   ],
@@ -267,52 +644,90 @@
         "id": "relic_echo_crown",
         "name": "Crown of Echoes",
         "category": "MISC",
-        "weightKg": 1.0,
-        "defensePower": 12
+        "weightKg": 1.2
       },
-      "x": 6,
-      "y": 4,
+      "x": 10,
+      "y": 5,
       "subTile": "NE"
     },
     {
       "item": {
-        "id": "arm_sanctum_plate",
-        "name": "Sanctum Cuirass",
-        "category": "ARMOR",
-        "weightKg": 4.2,
-        "defensePower": 14,
-        "preferredSlot": "TORSO"
+        "id": "pot_l5_sanctum",
+        "name": "Sanctum Elixir",
+        "category": "POTION",
+        "weightKg": 0.4,
+        "healAmount": 60,
+        "manaRestore": 40
       },
-      "x": 1,
-      "y": 3,
-      "subTile": "SW"
+      "x": 2,
+      "y": 7,
+      "subTile": "NW"
+    },
+    {
+      "item": {
+        "id": "wpn_l5_staff",
+        "name": "Staff of Echoes",
+        "category": "WEAPON",
+        "weightKg": 2.4,
+        "attackPower": 26,
+        "preferredSlot": "RIGHT_HAND"
+      },
+      "x": 8,
+      "y": 1,
+      "subTile": "SE"
     }
   ],
   "monsters": [
     {
-      "id": "mob_wraith_3",
+      "id": "mob_l5_wraith_1",
       "kind": "wraith",
-      "name": "Sanctum Shade",
-      "x": 5,
-      "y": 1,
-      "subTile": "NE",
+      "name": "Sanctum Wraith",
+      "x": 7,
+      "y": 3,
+      "subTile": "NW",
       "facing": "WEST",
-      "hp": 80,
-      "maxHp": 80,
+      "hp": 84,
+      "maxHp": 84,
       "attackDamage": 15,
-      "baseMoveInterval": 6
+      "baseMoveInterval": 7
     },
     {
-      "id": "mob_warden_boss",
-      "kind": "warden",
-      "name": "Warden of Echoes",
+      "id": "mob_l5_golem_1",
+      "kind": "golem",
+      "name": "Obsidian Golem",
       "x": 6,
-      "y": 3,
+      "y": 5,
       "subTile": "NE",
-      "facing": "NORTH",
-      "hp": 160,
-      "maxHp": 160,
+      "facing": "EAST",
+      "hp": 130,
+      "maxHp": 130,
       "attackDamage": 18,
+      "baseMoveInterval": 9
+    },
+    {
+      "id": "mob_l5_wraith_2",
+      "kind": "wraith",
+      "name": "Echo Harbinger",
+      "x": 7,
+      "y": 8,
+      "subTile": "SW",
+      "facing": "NORTH",
+      "hp": 90,
+      "maxHp": 90,
+      "attackDamage": 16,
+      "baseMoveInterval": 7
+    },
+    {
+      "id": "mob_l5_warden_boss",
+      "kind": "warden",
+      "name": "The Echo Warden",
+      "x": 10,
+      "y": 4,
+      "subTile": "SE",
+      "facing": "SOUTH",
+      "hp": 185,
+      "maxHp": 185,
+      "attackDamage": 22,
       "baseMoveInterval": 8
     }
   ],

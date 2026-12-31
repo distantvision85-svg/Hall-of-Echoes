@@ -25,6 +25,7 @@ object GameEngine {
                 food = 1024,
                 water = 1024,
                 wounds = emptySet(),
+                poisonTicks = 0,
                 actionCooldownTicks = 0
             )
         }
@@ -115,7 +116,11 @@ object GameEngine {
         val nextHp = (champ.hp + item.healAmount).coerceAtMost(champ.maxHp)
         val nextStamina = (champ.stamina + item.staminaRestore).coerceAtMost(champ.maxStamina)
         val nextMana = (champ.mana + item.manaRestore).coerceAtMost(champ.maxMana)
-        val nextWounds = if (item.healAmount >= 12) emptySet() else champ.wounds
+        val curesAilments = item.healAmount >= 12 ||
+            item.id.contains("cure", ignoreCase = true) ||
+            item.name.contains("Purify", ignoreCase = true)
+        val nextWounds = if (curesAilments) emptySet() else champ.wounds
+        val nextPoison = if (curesAilments) 0 else champ.poisonTicks
 
         val remainingPack = champ.backpack.filterIndexed { i, _ -> i != backpackIndex }.toMutableList()
         if (item.category == ItemCategory.POTION) {
@@ -129,6 +134,7 @@ object GameEngine {
             stamina = nextStamina,
             mana = nextMana,
             wounds = nextWounds,
+            poisonTicks = nextPoison,
             backpack = remainingPack
         )
         val champs = state.champions.toMutableList().apply { this[champIndex] = updated }
@@ -640,7 +646,8 @@ object GameEngine {
                 val healed = next.champions.map { c ->
                     if (c.isAlive) c.copy(
                         hp = (c.hp + 14 * power).coerceAtMost(c.maxHp),
-                        wounds = if (power >= 2) emptySet() else c.wounds
+                        wounds = if (power >= 2) emptySet() else c.wounds,
+                        poisonTicks = if (power >= 2) 0 else c.poisonTicks
                     ) else c
                 }
                 appendLog(next.copy(champions = healed), "${caster.name} invokes Sanctuary Mend.")
@@ -788,17 +795,24 @@ object GameEngine {
 
         val newHp = (monster.hp - rawDamage).coerceAtLeast(0)
         val updatedMonsters = level.monsters.toMutableList()
+        val updatedFloorItems = level.floorItems.toMutableList()
+        var lootNote = ""
         if (newHp == 0) {
             updatedMonsters.removeAt(targetIdx)
+            val dropped = lootForDefeatedMonster(monster, next.tick)
+            if (dropped != null) {
+                updatedFloorItems.add(FloorItem(dropped, x = monster.x, y = monster.y, subTile = monster.subTile))
+                lootNote = " Drops ${dropped.name}."
+            }
         } else {
             updatedMonsters[targetIdx] = monster.copy(hp = newHp)
         }
         val newLevels = next.levels.toMutableList().apply {
-            this[next.currentLevelIndex] = level.copy(monsters = updatedMonsters)
+            this[next.currentLevelIndex] = level.copy(monsters = updatedMonsters, floorItems = updatedFloorItems)
         }
         val critTag = if (luckyStrike) " [Lucky]" else ""
         val msg = if (newHp == 0) {
-            "${champ.name} slays ${monster.name} with ${action.label} ($rawDamage dmg)$critTag!"
+            "${champ.name} slays ${monster.name} with ${action.label} ($rawDamage dmg)$critTag!$lootNote"
         } else {
             "${champ.name}'s ${action.label} hits ${monster.name} for $rawDamage$critTag."
         }
@@ -879,12 +893,55 @@ object GameEngine {
         return state.copy(levels = newLevels)
     }
 
+    private fun pickFrontlineTargetIndex(champions: List<Champion>, seed: Long): Int {
+        val frontLiving = champions.indices.filter { it < 2 && champions[it].isAlive }
+        if (frontLiving.isNotEmpty()) {
+            return frontLiving[(abs(seed) % frontLiving.size.toLong()).toInt()]
+        }
+        val backLiving = champions.indices.filter { it >= 2 && champions[it].isAlive }
+        if (backLiving.isNotEmpty()) {
+            return backLiving[(abs(seed) % backLiving.size.toLong()).toInt()]
+        }
+        return -1
+    }
+
+    private fun hasClearLineOfSight(level: DungeonLevel, x0: Int, y0: Int, x1: Int, y1: Int): Boolean {
+        if (x0 != x1 && y0 != y1) return false
+        val dx = (x1 - x0).coerceIn(-1, 1)
+        val dy = (y1 - y0).coerceIn(-1, 1)
+        var cx = x0 + dx
+        var cy = y0 + dy
+        while (cx != x1 || cy != y1) {
+            if (!level.tileAt(cx, cy).isPassable()) return false
+            cx += dx
+            cy += dy
+        }
+        return true
+    }
+
+    private fun directionToward(x0: Int, y0: Int, x1: Int, y1: Int): Direction = when {
+        abs(x1 - x0) >= abs(y1 - y0) -> if (x1 >= x0) Direction.EAST else Direction.WEST
+        else -> if (y1 >= y0) Direction.SOUTH else Direction.NORTH
+    }
+
+    private fun lootForDefeatedMonster(monster: Monster, tick: Long): Item? = when (monster.kind) {
+        "sentinel" -> Item("food_ration_${monster.id}_$tick", "Iron Rations", ItemCategory.FOOD, 0.5f, nutrition = 240)
+        "crawler" -> Item("flask_drop_${monster.id}_$tick", "Empty Flask", ItemCategory.FLASK, 0.2f)
+        "wraith" -> Item("pot_aether_${monster.id}_$tick", "Aether Vial", ItemCategory.POTION, 0.4f, manaRestore = 24)
+        "golem" -> Item("arm_plate_${monster.id}_$tick", "Golem Greaves", ItemCategory.ARMOR, 3.2f, defensePower = 11, preferredSlot = EquipmentSlot.LEGS)
+        "warden" -> Item("pot_elixir_${monster.id}_$tick", "Warden's Elixir", ItemCategory.POTION, 0.5f, healAmount = 45, manaRestore = 30)
+        else -> Item("torch_drop_${monster.id}_$tick", "Echo Torch", ItemCategory.TORCH, 1.0f, lightCharge = 60, preferredSlot = EquipmentSlot.LEFT_HAND)
+    }
+
     private fun advanceProjectiles(state: GameState): GameState {
         if (state.projectiles.isEmpty()) return state
         val level = state.currentLevel
         val monsters = level.monsters.toMutableList()
+        val floorItems = level.floorItems.toMutableList()
+        var champs = state.champions
         val surviving = mutableListOf<Projectile>()
         var logState = state
+        var wokeUp = false
 
         for (p in state.projectiles) {
             val nx = p.x + p.direction.dx
@@ -893,16 +950,46 @@ object GameEngine {
             if (!tile.isPassable() || p.rangeRemaining <= 0) {
                 continue
             }
-            val hitIdx = monsters.indexOfFirst { it.x == nx && it.y == ny && it.hp > 0 }
-            if (p.fromParty && hitIdx >= 0) {
-                val m = monsters[hitIdx]
-                val remHp = (m.hp - p.power).coerceAtLeast(0)
-                if (remHp == 0) {
-                    monsters.removeAt(hitIdx)
-                    logState = appendLog(logState, "${p.name} destroys ${m.name}!")
+            if (p.fromParty) {
+                val hitIdx = monsters.indexOfFirst { it.x == nx && it.y == ny && it.hp > 0 }
+                if (hitIdx >= 0) {
+                    val m = monsters[hitIdx]
+                    val remHp = (m.hp - p.power).coerceAtLeast(0)
+                    if (remHp == 0) {
+                        monsters.removeAt(hitIdx)
+                        val dropped = lootForDefeatedMonster(m, state.tick)
+                        val dropMsg = if (dropped != null) {
+                            floorItems.add(FloorItem(dropped, x = m.x, y = m.y, subTile = m.subTile))
+                            " Drops ${dropped.name}."
+                        } else ""
+                        logState = appendLog(logState, "${p.name} destroys ${m.name}!$dropMsg")
+                    } else {
+                        monsters[hitIdx] = m.copy(hp = remHp)
+                        logState = appendLog(logState, "${p.name} blasts ${m.name} for ${p.power}.")
+                    }
                 } else {
-                    monsters[hitIdx] = m.copy(hp = remHp)
-                    logState = appendLog(logState, "${p.name} blasts ${m.name} for ${p.power}.")
+                    surviving.add(p.copy(x = nx, y = ny, rangeRemaining = p.rangeRemaining - 1))
+                }
+            } else if (nx == state.partyX && ny == state.partyY) {
+                val targetIdx = pickFrontlineTargetIndex(champs, state.tick + nx + ny)
+                if (targetIdx >= 0) {
+                    val c = champs[targetIdx]
+                    wokeUp = true
+                    if (state.cheats.godMode) {
+                        logState = appendLog(logState, "${p.name} strikes ${c.name}, blocked by God Mode!")
+                    } else {
+                        val wardBonus = if (state.partyShieldTicks > 0) state.partyShieldBonus else 0
+                        val resist = (c.antiMagic / 10) + wardBonus / 2
+                        val dmg = (p.power - resist).coerceAtLeast(2)
+                        val nextPoison = if (p.isPoisonous) maxOf(c.poisonTicks, 60) else c.poisonTicks
+                        val updatedC = c.copy(hp = (c.hp - dmg).coerceAtLeast(0), poisonTicks = nextPoison)
+                        champs = champs.toMutableList().apply { this[targetIdx] = updatedC }
+                        val poisonNote = if (p.isPoisonous) " (Poisoned!)" else ""
+                        logState = appendLog(
+                            emitSound(logState, SoundEvent.HURT),
+                            "${p.name} hits ${c.name} for $dmg!$poisonNote"
+                        )
+                    }
                 }
             } else {
                 surviving.add(p.copy(x = nx, y = ny, rangeRemaining = p.rangeRemaining - 1))
@@ -910,9 +997,14 @@ object GameEngine {
         }
 
         val newLevels = logState.levels.toMutableList().apply {
-            this[logState.currentLevelIndex] = level.copy(monsters = monsters)
+            this[logState.currentLevelIndex] = level.copy(monsters = monsters, floorItems = floorItems)
         }
-        return logState.copy(levels = newLevels, projectiles = surviving)
+        return logState.copy(
+            champions = champs,
+            levels = newLevels,
+            projectiles = surviving,
+            isSleeping = if (wokeUp) false else logState.isSleeping
+        )
     }
 
     private fun advanceMonsters(state: GameState): GameState {
@@ -922,15 +1014,18 @@ object GameEngine {
         var logState = state
         var wokeUp = false
         var monsterAttacked = false
+        val spawnedProjectiles = mutableListOf<Projectile>()
         val wardBonus = if (state.partyShieldTicks > 0) state.partyShieldBonus else 0
+        val occupied = level.monsters.map { it.x to it.y }.toMutableSet()
 
         val updatedMonsters = level.monsters.map { m ->
+            val nextRangedCd = (m.rangedAttackCooldownTicks - 1).coerceAtLeast(0)
             if (m.moveCooldownTicks > 0) {
-                m.copy(moveCooldownTicks = m.moveCooldownTicks - 1)
+                m.copy(moveCooldownTicks = m.moveCooldownTicks - 1, rangedAttackCooldownTicks = nextRangedCd)
             } else {
                 val dist = abs(m.x - state.partyX) + abs(m.y - state.partyY)
                 if (dist == 1) {
-                    val targetIdx = champs.indexOfFirst { it.isAlive }
+                    val targetIdx = pickFrontlineTargetIndex(champs, state.tick + m.x * 3L + m.y)
                     if (targetIdx >= 0) {
                         val c = champs[targetIdx]
                         wokeUp = true
@@ -941,27 +1036,94 @@ object GameEngine {
                             val resistBonus = if (m.kind == "wraith" || m.kind == "warden") c.antiMagic / 14 else 0
                             val totalArmor = c.totalDefense() + wardBonus + resistBonus
                             val mitigated = (m.attackDamage - totalArmor / 3).coerceAtLeast(1)
-                            val updatedC = c.copy(hp = (c.hp - mitigated).coerceAtLeast(0))
+                            val inflictedPoison = m.kind == "crawler" && ((state.tick + m.x + m.y) % 2L == 0L)
+                            val nextPoison = if (inflictedPoison) maxOf(c.poisonTicks, 60) else c.poisonTicks
+                            val woundPart = if (mitigated >= 8 && ((state.tick + targetIdx) % 3L == 0L)) {
+                                BodyPart.entries[(abs(state.tick + m.x) % BodyPart.entries.size.toLong()).toInt()]
+                            } else null
+                            val nextWounds = if (woundPart != null) c.wounds + woundPart else c.wounds
+                            val updatedC = c.copy(
+                                hp = (c.hp - mitigated).coerceAtLeast(0),
+                                poisonTicks = nextPoison,
+                                wounds = nextWounds
+                            )
                             champs = champs.toMutableList().apply { this[targetIdx] = updatedC }
-                            logState = appendLog(emitSound(logState, SoundEvent.HURT), "${m.name} strikes ${c.name} for $mitigated!")
+                            val statusNote = buildString {
+                                if (inflictedPoison) append(" [Poisoned]")
+                                if (woundPart != null && woundPart !in c.wounds) append(" [Wound: ${woundPart.name}]")
+                            }
+                            logState = appendLog(
+                                emitSound(logState, SoundEvent.HURT),
+                                "${m.name} strikes ${c.name} for $mitigated!$statusNote"
+                            )
                         }
                     }
-                    m.copy(moveCooldownTicks = m.baseMoveInterval)
-                } else if (dist in 2..5) {
-                    val stepX = m.x + (state.partyX - m.x).coerceIn(-1, 1)
-                    val stepY = m.y + (state.partyY - m.y).coerceIn(-1, 1)
-                    val tryTile = if (abs(state.partyX - m.x) >= abs(state.partyY - m.y)) {
-                        level.tileAt(stepX, m.y)
+                    m.copy(
+                        facing = directionToward(m.x, m.y, state.partyX, state.partyY),
+                        moveCooldownTicks = m.baseMoveInterval,
+                        rangedAttackCooldownTicks = nextRangedCd
+                    )
+                } else if (dist in 2..4 &&
+                    (m.kind == "wraith" || m.kind == "warden") &&
+                    nextRangedCd == 0 &&
+                    hasClearLineOfSight(level, m.x, m.y, state.partyX, state.partyY)
+                ) {
+                    val dir = directionToward(m.x, m.y, state.partyX, state.partyY)
+                    val isPoison = m.kind == "wraith"
+                    val boltName = if (isPoison) "Shadow Venom" else "Echo Bolt"
+                    val boltPower = if (m.kind == "warden") m.attackDamage + 4 else m.attackDamage
+                    spawnedProjectiles.add(
+                        Projectile(
+                            id = "eproj_${m.id}_${state.tick}",
+                            name = boltName,
+                            x = m.x,
+                            y = m.y,
+                            subTile = m.subTile,
+                            direction = dir,
+                            power = boltPower,
+                            rangeRemaining = 5,
+                            fromParty = false,
+                            isPoisonous = isPoison
+                        )
+                    )
+                    logState = appendLog(emitSound(logState, SoundEvent.SPELL), "${m.name} fires $boltName!")
+                    m.copy(
+                        facing = dir,
+                        moveCooldownTicks = m.baseMoveInterval,
+                        rangedAttackCooldownTicks = m.baseMoveInterval * 2
+                    )
+                } else if (dist in 2..6) {
+                    val dx = (state.partyX - m.x).coerceIn(-1, 1)
+                    val dy = (state.partyY - m.y).coerceIn(-1, 1)
+                    val candidates = mutableListOf<Pair<Int, Int>>()
+                    if (abs(state.partyX - m.x) >= abs(state.partyY - m.y)) {
+                        if (dx != 0) candidates.add(m.x + dx to m.y)
+                        if (dy != 0) candidates.add(m.x to m.y + dy)
                     } else {
-                        level.tileAt(m.x, stepY)
+                        if (dy != 0) candidates.add(m.x to m.y + dy)
+                        if (dx != 0) candidates.add(m.x + dx to m.y)
                     }
-                    if (tryTile.isPassable() && !(tryTile.x == state.partyX && tryTile.y == state.partyY)) {
-                        m.copy(x = tryTile.x, y = tryTile.y, moveCooldownTicks = m.baseMoveInterval)
+                    val chosen = candidates.firstOrNull { (cx, cy) ->
+                        val t = level.tileAt(cx, cy)
+                        t.isPassable() &&
+                            !(cx == state.partyX && cy == state.partyY) &&
+                            (cx to cy) !in occupied
+                    }
+                    if (chosen != null) {
+                        occupied.remove(m.x to m.y)
+                        occupied.add(chosen)
+                        m.copy(
+                            x = chosen.first,
+                            y = chosen.second,
+                            facing = directionToward(m.x, m.y, chosen.first, chosen.second),
+                            moveCooldownTicks = m.baseMoveInterval,
+                            rangedAttackCooldownTicks = nextRangedCd
+                        )
                     } else {
-                        m.copy(moveCooldownTicks = m.baseMoveInterval)
+                        m.copy(moveCooldownTicks = m.baseMoveInterval, rangedAttackCooldownTicks = nextRangedCd)
                     }
                 } else {
-                    m.copy(moveCooldownTicks = m.baseMoveInterval)
+                    m.copy(moveCooldownTicks = m.baseMoveInterval, rangedAttackCooldownTicks = nextRangedCd)
                 }
             }
         }
@@ -972,6 +1134,7 @@ object GameEngine {
         return logState.copy(
             champions = champs,
             levels = newLevels,
+            projectiles = logState.projectiles + spawnedProjectiles,
             lastMonsterAttackTick = if (monsterAttacked) state.tick else logState.lastMonsterAttackTick,
             isSleeping = if (wokeUp) false else logState.isSleeping
         )
@@ -998,9 +1161,12 @@ object GameEngine {
                     (baseStam - 2).coerceAtLeast(0)
                 } else baseStam
                 val baseHp = if (regenMana && state.isSleeping && !starving) (c.hp + 3).coerceAtMost(c.maxHp) else c.hp
-                val nextHp = if (starving && starvationTick && nextStam == 0 && !state.cheats.godMode) {
+                val starveHp = if (starving && starvationTick && nextStam == 0 && !state.cheats.godMode) {
                     (baseHp - 1).coerceAtLeast(0)
                 } else baseHp
+                val poisonDmg = if (c.poisonTicks > 0 && tick > 0L && tick % 30L == 0L && !state.cheats.godMode) 2 else 0
+                val nextHp = (starveHp - poisonDmg).coerceAtLeast(0)
+                val nextPoison = (c.poisonTicks - 1).coerceAtLeast(0)
                 val nextLeft = if (burnTorch && c.leftHand?.category == ItemCategory.TORCH && c.leftHand.lightCharge > 0) {
                     c.leftHand.copy(lightCharge = (c.leftHand.lightCharge - 1).coerceAtLeast(0))
                 } else c.leftHand
@@ -1014,6 +1180,7 @@ object GameEngine {
                     mana = nextMana,
                     stamina = nextStam,
                     hp = nextHp,
+                    poisonTicks = nextPoison,
                     leftHand = nextLeft,
                     rightHand = nextRight
                 )

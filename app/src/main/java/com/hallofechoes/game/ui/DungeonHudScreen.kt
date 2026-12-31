@@ -499,7 +499,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         weaponActions.forEachIndexed { i, action ->
-                            val enabled = activeChamp?.isAlive == true &&
+                            val enabled = activeChamp != null && activeChamp.isAlive &&
                                 (state.cheats.rapidAttack || activeChamp.actionCooldownTicks == 0)
                             val tilt = when (i) {
                                 0 -> -12f + idleFloat * 1.4f

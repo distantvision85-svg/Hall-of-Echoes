@@ -229,6 +229,7 @@ data class Champion(
     ),
     val hiddenSkillXp: Map<HiddenSkill, Long> = emptyMap(),
     val wounds: Set<BodyPart> = emptySet(),
+    val poisonTicks: Int = 0,
     val headArmor: Item? = null,
     val torsoArmor: Item? = null,
     val legsArmor: Item? = null,
@@ -403,7 +404,8 @@ data class Monster(
     val maxHp: Int,
     val attackDamage: Int,
     val moveCooldownTicks: Int = 0,
-    val baseMoveInterval: Int = 8
+    val baseMoveInterval: Int = 8,
+    val rangedAttackCooldownTicks: Int = 0
 )
 
 @Serializable
@@ -416,7 +418,8 @@ data class Projectile(
     val direction: Direction,
     val power: Int,
     val rangeRemaining: Int,
-    val fromParty: Boolean
+    val fromParty: Boolean,
+    val isPoisonous: Boolean = false
 )
 
 @Serializable

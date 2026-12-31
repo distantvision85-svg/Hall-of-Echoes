@@ -1,8 +1,8 @@
 {
   "levelIndex": 0,
   "name": "Level 1: Hall of Echoes",
-  "width": 8,
-  "height": 6,
+  "width": 12,
+  "height": 10,
   "tiles": [
     {
       "x": 0,
@@ -47,9 +47,30 @@
       "type": "WALL"
     },
     {
+      "x": 8,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
+      "x": 11,
+      "y": 0,
+      "type": "WALL"
+    },
+    {
       "x": 0,
       "y": 1,
-      "type": "WALL"
+      "type": "WALL",
+      "hasTorchSconce": true
     },
     {
       "x": 1,
@@ -81,7 +102,7 @@
     {
       "x": 6,
       "y": 1,
-      "type": "STAIRS_DOWN"
+      "type": "FLOOR"
     },
     {
       "x": 7,
@@ -89,172 +110,517 @@
       "type": "WALL"
     },
     {
+      "x": 8,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "type": "FLOOR"
+    },
+    {
+      "x": 11,
+      "y": 1,
+      "type": "WALL"
+    },
+    {
       "x": 0,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 7,
       "y": 2,
       "type": "WALL",
       "hasTorchSconce": true
     },
     {
-      "x": 1,
+      "x": 8,
       "y": 2,
       "type": "FLOOR"
     },
     {
-      "x": 2,
+      "x": 9,
       "y": 2,
       "type": "WALL"
     },
     {
-      "x": 3,
+      "x": 10,
       "y": 2,
+      "type": "FLOOR"
+    },
+    {
+      "x": 11,
+      "y": 2,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 9,
+      "y": 3,
+      "type": "WALL"
+    },
+    {
+      "x": 10,
+      "y": 3,
+      "type": "FLOOR"
+    },
+    {
+      "x": 11,
+      "y": 3,
+      "type": "WALL",
+      "hasTorchSconce": true
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 2,
+      "y": 4,
       "type": "ILLUSORY_WALL",
       "illusoryVisible": true
     },
     {
+      "x": 3,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
       "x": 4,
-      "y": 2,
-      "type": "FLOOR"
+      "y": 4,
+      "type": "WALL"
     },
     {
       "x": 5,
-      "y": 2,
+      "y": 4,
       "type": "WALL"
     },
     {
       "x": 6,
-      "y": 2,
+      "y": 4,
       "type": "WALL"
     },
     {
       "x": 7,
-      "y": 2,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 8,
+      "y": 4,
+      "type": "FLOOR"
+    },
+    {
+      "x": 9,
+      "y": 4,
+      "type": "WALL"
+    },
+    {
+      "x": 10,
+      "y": 4,
+      "type": "FLOOR"
+    },
+    {
+      "x": 11,
+      "y": 4,
       "type": "WALL"
     },
     {
       "x": 0,
-      "y": 3,
-      "type": "WALL"
+      "y": 5,
+      "type": "WALL",
+      "hasTorchSconce": true
     },
     {
       "x": 1,
-      "y": 3,
+      "y": 5,
       "type": "FLOOR"
     },
     {
       "x": 2,
-      "y": 3,
+      "y": 5,
       "type": "FLOOR"
     },
     {
       "x": 3,
-      "y": 3,
+      "y": 5,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 5,
+      "type": "FLOOR"
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 5,
       "type": "PIT",
       "pitOpen": true
     },
     {
-      "x": 4,
-      "y": 3,
+      "x": 8,
+      "y": 5,
       "type": "FLOOR"
     },
     {
-      "x": 5,
-      "y": 3,
+      "x": 9,
+      "y": 5,
       "type": "FLOOR"
     },
     {
-      "x": 6,
-      "y": 3,
+      "x": 10,
+      "y": 5,
       "type": "FLOOR"
     },
     {
-      "x": 7,
-      "y": 3,
+      "x": 11,
+      "y": 5,
       "type": "WALL"
     },
     {
       "x": 0,
-      "y": 4,
+      "y": 6,
       "type": "WALL"
     },
     {
       "x": 1,
-      "y": 4,
+      "y": 6,
       "type": "FLOOR"
     },
     {
       "x": 2,
-      "y": 4,
+      "y": 6,
       "type": "WALL"
     },
     {
       "x": 3,
-      "y": 4,
+      "y": 6,
       "type": "WALL"
     },
     {
       "x": 4,
-      "y": 4,
-      "type": "WALL"
+      "y": 6,
+      "type": "FLOOR"
     },
     {
       "x": 5,
-      "y": 4,
+      "y": 6,
       "type": "WALL"
     },
     {
       "x": 6,
-      "y": 4,
-      "type": "FLOOR"
+      "y": 6,
+      "type": "WALL"
     },
     {
       "x": 7,
-      "y": 4,
+      "y": 6,
+      "type": "WALL"
+    },
+    {
+      "x": 8,
+      "y": 6,
+      "type": "FLOOR"
+    },
+    {
+      "x": 9,
+      "y": 6,
+      "type": "WALL"
+    },
+    {
+      "x": 10,
+      "y": 6,
+      "type": "WALL"
+    },
+    {
+      "x": 11,
+      "y": 6,
       "type": "WALL"
     },
     {
       "x": 0,
-      "y": 5,
+      "y": 7,
       "type": "WALL"
     },
     {
       "x": 1,
-      "y": 5,
-      "type": "WALL"
+      "y": 7,
+      "type": "FLOOR"
     },
     {
       "x": 2,
-      "y": 5,
-      "type": "WALL"
+      "y": 7,
+      "type": "FLOOR"
     },
     {
       "x": 3,
-      "y": 5,
-      "type": "WALL"
+      "y": 7,
+      "type": "FLOOR"
     },
     {
       "x": 4,
-      "y": 5,
-      "type": "WALL"
+      "y": 7,
+      "type": "FLOOR"
     },
     {
       "x": 5,
-      "y": 5,
+      "y": 7,
       "type": "WALL"
     },
     {
       "x": 6,
-      "y": 5,
+      "y": 7,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 7,
+      "type": "FLOOR"
+    },
+    {
+      "x": 8,
+      "y": 7,
+      "type": "FLOOR"
+    },
+    {
+      "x": 9,
+      "y": 7,
+      "type": "DOOR",
+      "doorState": "CLOSED",
+      "doorProgress": 0
+    },
+    {
+      "x": 10,
+      "y": 7,
+      "type": "FLOOR"
+    },
+    {
+      "x": 11,
+      "y": 7,
+      "type": "WALL",
+      "hasTorchSconce": true
+    },
+    {
+      "x": 0,
+      "y": 8,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 8,
+      "type": "WALL"
+    },
+    {
+      "x": 2,
+      "y": 8,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 8,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 8,
+      "type": "FLOOR"
+    },
+    {
+      "x": 5,
+      "y": 8,
+      "type": "FLOOR"
+    },
+    {
+      "x": 6,
+      "y": 8,
+      "type": "FLOOR"
+    },
+    {
+      "x": 7,
+      "y": 8,
+      "type": "WALL"
+    },
+    {
+      "x": 8,
+      "y": 8,
+      "type": "FLOOR"
+    },
+    {
+      "x": 9,
+      "y": 8,
+      "type": "FLOOR"
+    },
+    {
+      "x": 10,
+      "y": 8,
+      "type": "STAIRS_DOWN"
+    },
+    {
+      "x": 11,
+      "y": 8,
+      "type": "WALL"
+    },
+    {
+      "x": 0,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 1,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 2,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 3,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 4,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 5,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 6,
+      "y": 9,
       "type": "WALL"
     },
     {
       "x": 7,
-      "y": 5,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 8,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 9,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 10,
+      "y": 9,
+      "type": "WALL"
+    },
+    {
+      "x": 11,
+      "y": 9,
       "type": "WALL"
     }
   ],
   "actuators": [
     {
-      "id": "plate_entry_door",
+      "id": "plate_l1_entry",
       "x": 2,
       "y": 1,
       "trigger": "PARTY_STEP",
@@ -264,14 +630,24 @@
       "delayTicks": 0
     },
     {
-      "id": "switch_close_pit",
-      "x": 2,
-      "y": 2,
+      "id": "switch_l1_pit",
+      "x": 6,
+      "y": 4,
       "wallFacing": "SOUTH",
       "trigger": "WALL_SWITCH",
       "action": "TOGGLE_PIT",
-      "targetX": 3,
-      "targetY": 3,
+      "targetX": 7,
+      "targetY": 5,
+      "delayTicks": 0
+    },
+    {
+      "id": "plate_l1_stairs",
+      "x": 8,
+      "y": 7,
+      "trigger": "PARTY_STEP",
+      "action": "OPEN_DOOR",
+      "targetX": 9,
+      "targetY": 7,
       "delayTicks": 0
     }
   ],
@@ -282,24 +658,100 @@
         "name": "Echo Falchion",
         "category": "WEAPON",
         "weightKg": 3.2,
-        "attackPower": 18
+        "attackPower": 18,
+        "preferredSlot": "RIGHT_HAND"
       },
       "x": 1,
+      "y": 5,
+      "subTile": "NW"
+    },
+    {
+      "item": {
+        "id": "flask_l1_1",
+        "name": "Empty Flask",
+        "category": "FLASK",
+        "weightKg": 0.2
+      },
+      "x": 2,
       "y": 3,
+      "subTile": "NE"
+    },
+    {
+      "item": {
+        "id": "torch_l1_1",
+        "name": "Echo Torch",
+        "category": "TORCH",
+        "weightKg": 1.0,
+        "lightCharge": 90,
+        "preferredSlot": "LEFT_HAND"
+      },
+      "x": 5,
+      "y": 1,
+      "subTile": "SE"
+    },
+    {
+      "item": {
+        "id": "food_l1_1",
+        "name": "Waybread",
+        "category": "FOOD",
+        "weightKg": 0.4,
+        "nutrition": 260
+      },
+      "x": 10,
+      "y": 1,
+      "subTile": "SW"
+    },
+    {
+      "item": {
+        "id": "arm_l1_jerkin",
+        "name": "Ashlar Jerkin",
+        "category": "ARMOR",
+        "weightKg": 2.4,
+        "defensePower": 8,
+        "preferredSlot": "TORSO"
+      },
+      "x": 4,
+      "y": 5,
       "subTile": "NW"
     }
   ],
   "monsters": [
     {
-      "id": "mob_sentinel_1",
+      "id": "mob_l1_sentinel_1",
       "kind": "sentinel",
       "name": "Hollow Sentinel",
       "x": 5,
-      "y": 1,
+      "y": 3,
       "subTile": "NE",
       "facing": "WEST",
-      "hp": 45,
-      "maxHp": 45,
+      "hp": 42,
+      "maxHp": 42,
+      "attackDamage": 8,
+      "baseMoveInterval": 8
+    },
+    {
+      "id": "mob_l1_crawler_1",
+      "kind": "crawler",
+      "name": "Crypt Crawler",
+      "x": 10,
+      "y": 4,
+      "subTile": "SE",
+      "facing": "NORTH",
+      "hp": 34,
+      "maxHp": 34,
+      "attackDamage": 7,
+      "baseMoveInterval": 7
+    },
+    {
+      "id": "mob_l1_sentinel_2",
+      "kind": "sentinel",
+      "name": "Gate Sentinel",
+      "x": 7,
+      "y": 7,
+      "subTile": "NW",
+      "facing": "EAST",
+      "hp": 48,
+      "maxHp": 48,
       "attackDamage": 9,
       "baseMoveInterval": 8
     }
