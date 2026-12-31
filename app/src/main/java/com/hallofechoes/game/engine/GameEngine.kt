@@ -438,7 +438,7 @@ object GameEngine {
     fun queueAndCastSpell(state: GameState, powerRune: String, sequence: List<String>): GameState =
         castQueuedSpell(queueSpellRunes(state, powerRune, sequence))
 
-    private fun hiddenSkillForSpell(spell: SpellRecipe): HiddenSkill = when (spell.effect) {
+    private fun hiddenSkillForSpell(spell: SpellDefinition): HiddenSkill = when (spell.effect) {
         SpellEffect.LIGHT, SpellEffect.FIREBALL, SpellEffect.FIRE_SHIELD -> HiddenSkill.FIRE
         SpellEffect.LIGHTNING_BOLT, SpellEffect.DISPEL_SHADOW, SpellEffect.TRUE_SIGHT -> HiddenSkill.AIR
         SpellEffect.OPEN_DOOR, SpellEffect.TELEKINESIS -> HiddenSkill.EARTH

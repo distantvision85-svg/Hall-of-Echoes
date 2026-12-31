@@ -378,7 +378,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 weaponActions.forEach { action ->
                     Button(
                         onClick = { viewModel.performCombatAction(activeIdx, action) },
-                        enabled = activeChamp?.isAlive == true && (state.cheats.rapidAttack || activeChamp.actionCooldownTicks == 0),
+                        enabled = activeChamp != null && activeChamp.isAlive && (state.cheats.rapidAttack || activeChamp.actionCooldownTicks == 0),
                         contentPadding = PaddingValues(horizontal = 6.dp),
                         modifier = Modifier.weight(1f).height(touchH)
                     ) {
