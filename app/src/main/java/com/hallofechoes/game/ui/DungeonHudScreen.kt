@@ -124,6 +124,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
 
     val mirrorAhead = GameEngine.facingMirror(state)
     val fountainAhead = GameEngine.facingFountain(state)
+    val feetLoot = GameEngine.floorItemsAtParty(state)
 
     Column(
         modifier = Modifier
@@ -186,6 +187,17 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Drink from Crystal Fountain (Restores Water & HP)")
+            }
+        }
+
+        if (feetLoot.isNotEmpty()) {
+            val firstLoot = feetLoot.first().item
+            val extra = if (feetLoot.size > 1) " (+${feetLoot.size - 1} more)" else ""
+            FilledTonalButton(
+                onClick = { viewModel.pickupFloorItem() },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Take: ${firstLoot.name}$extra")
             }
         }
 

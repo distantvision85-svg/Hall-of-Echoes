@@ -95,7 +95,7 @@ fun ChampionInventoryDialog(
                                 TextButton(onClick = { onConsume(idx) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
                                     Text("Use", fontSize = 11.sp)
                                 }
-                            } else {
+                            } else if (GameEngine.isEquippable(item)) {
                                 TextButton(onClick = { onEquip(idx) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
                                     Text("Equip", fontSize = 11.sp)
                                 }

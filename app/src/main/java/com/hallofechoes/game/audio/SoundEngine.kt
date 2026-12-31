@@ -4,7 +4,10 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import com.hallofechoes.game.engine.SoundEvent
-import kotlin.concurrent.thread
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -12,44 +15,65 @@ import kotlin.random.Random
 
 /**
  * 100% offline procedural 16-bit PCM synthesizer for retro dungeon SFX.
- * Generates short audio buffers on demand with zero external audio files.
+ * Uses a bounded daemon pool, thread-safe PCM cache, and per-event debouncing
+ * to avoid AudioTrack exhaustion during rapid combat or movement.
  */
 class SoundEngine {
     private val sampleRate = 22050
-    private val cache = mutableMapOf<SoundEvent, ShortArray>()
+    private val cache = ConcurrentHashMap<SoundEvent, ShortArray>()
+    private val lastPlayedMs = ConcurrentHashMap<SoundEvent, Long>()
+    private val released = AtomicBoolean(false)
+    private val executor: ExecutorService = Executors.newFixedThreadPool(2) { runnable ->
+        Thread(runnable, "hoe-sfx-pool").apply { isDaemon = true }
+    }
 
     @Volatile
     var isMuted: Boolean = false
 
     fun play(event: SoundEvent) {
-        if (isMuted) return
-        val pcm = cache.getOrPut(event) { synthesize(event) }
-        thread(start = true, isDaemon = true, name = "hoe-sfx") {
-            runCatching {
-                val track = AudioTrack.Builder()
-                    .setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_GAME)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                    .setAudioFormat(
-                        AudioFormat.Builder()
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setSampleRate(sampleRate)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .build()
-                    )
-                    .setBufferSizeInBytes(pcm.size * 2)
-                    .setTransferMode(AudioTrack.MODE_STATIC)
-                    .build()
-                track.write(pcm, 0, pcm.size)
-                track.play()
-                val durationMs = (pcm.size * 1000L) / sampleRate + 40L
-                Thread.sleep(durationMs)
-                track.stop()
-                track.release()
+        if (isMuted || released.get()) return
+        val now = System.currentTimeMillis()
+        val prev = lastPlayedMs[event] ?: 0L
+        if (now - prev < 45L) return
+        lastPlayedMs[event] = now
+
+        val pcm = cache.computeIfAbsent(event) { synthesize(it) }
+        runCatching {
+            executor.execute {
+                if (isMuted || released.get()) return@execute
+                var track: AudioTrack? = null
+                runCatching {
+                    track = AudioTrack.Builder()
+                        .setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_GAME)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build()
+                        )
+                        .setAudioFormat(
+                            AudioFormat.Builder()
+                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                .setSampleRate(sampleRate)
+                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                .build()
+                        )
+                        .setBufferSizeInBytes(pcm.size * 2)
+                        .setTransferMode(AudioTrack.MODE_STATIC)
+                        .build()
+                    track?.write(pcm, 0, pcm.size)
+                    track?.play()
+                    val durationMs = (pcm.size * 1000L) / sampleRate + 35L
+                    Thread.sleep(durationMs)
+                    track?.stop()
+                }
+                runCatching { track?.release() }
             }
+        }
+    }
+
+    fun release() {
+        if (released.compareAndSet(false, true)) {
+            executor.shutdownNow()
         }
     }
 

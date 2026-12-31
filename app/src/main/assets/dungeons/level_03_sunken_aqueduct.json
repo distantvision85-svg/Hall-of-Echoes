@@ -146,7 +146,8 @@
     {
       "x": 3,
       "y": 3,
-      "type": "WALL"
+      "type": "ILLUSORY_WALL",
+      "illusoryVisible": true
     },
     {
       "x": 4,

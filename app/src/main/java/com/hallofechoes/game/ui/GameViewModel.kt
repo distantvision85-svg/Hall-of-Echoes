@@ -53,6 +53,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    override fun onCleared() {
+        soundEngine.release()
+        super.onCleared()
+    }
+
     private fun slotFile(slotNumber: Int): File =
         File(appContext.filesDir, "hall_of_echoes_slot_0${slotNumber.coerceIn(1, 3)}.json")
 
@@ -63,6 +68,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun turnLeft() = _state.update { GameEngine.turnPartyLeft(it) }
     fun turnRight() = _state.update { GameEngine.turnPartyRight(it) }
     fun interact() = _state.update { GameEngine.interactAhead(it) }
+    fun pickupFloorItem() = _state.update { GameEngine.pickupFloorItem(it) }
     fun attack(champIndex: Int) = _state.update { GameEngine.meleeAttack(it, champIndex) }
     fun tapRune(rune: String) = _state.update { GameEngine.selectRune(it, rune) }
     fun clearRunes() = _state.update { GameEngine.clearRunes(it) }

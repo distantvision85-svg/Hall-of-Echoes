@@ -128,7 +128,9 @@ fun DungeonViewport(
 
                 val mirrorHere = level.mirrors.firstOrNull { it.x == cx && it.y == cy }
                 val hasSwitch = level.actuators.any {
-                    it.x == cx && it.y == cy && (it.trigger == ActuatorTrigger.WALL_SWITCH || it.trigger == ActuatorTrigger.KEYHOLE)
+                    it.x == cx && it.y == cy &&
+                        (it.trigger == ActuatorTrigger.WALL_SWITCH || it.trigger == ActuatorTrigger.KEYHOLE) &&
+                        (it.wallFacing == null || it.wallFacing == dir.opposite())
                 }
                 drawCenterTile(
                     tile = centerTile,
@@ -178,6 +180,22 @@ fun DungeonViewport(
                     drawCircle(orbColor.copy(alpha = 0.45f), radius = r * 1.45f, center = Offset(w * 0.5f, h * 0.5f))
                     drawCircle(Color(0xFFFFF1B8), radius = r * 0.65f, center = Offset(w * 0.5f, h * 0.5f))
                 }
+            }
+
+            // Floor items at the party's feet (depth 0)
+            val feetItems = level.floorItems.filter { it.x == state.partyX && it.y == state.partyY }
+            feetItems.forEachIndexed { idx, fi ->
+                val laneX = w * (0.34f + (idx % 3) * 0.16f)
+                val itemY = h - 18f - (idx / 3) * 10f
+                val itemColor = when (fi.item.category) {
+                    ItemCategory.WEAPON -> Color(0xFFC5D0DE)
+                    ItemCategory.POTION -> Color(0xFF4CE0B3)
+                    ItemCategory.TORCH -> Color(0xFFFFA94D)
+                    ItemCategory.KEY -> Color(0xFFFFD166)
+                    else -> Color(0xFFD6A86E)
+                }
+                drawCircle(Color(0xFF000000).copy(alpha = 0.45f), radius = 11f, center = Offset(laneX, itemY + 2f))
+                drawCircle(itemColor.copy(alpha = lightFactor), radius = 9f, center = Offset(laneX, itemY))
             }
 
             // Warm torchlight radial vignette

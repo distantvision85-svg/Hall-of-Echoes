@@ -1,6 +1,7 @@
 package com.hallofechoes.game.engine
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 @Serializable
 enum class Direction(val dx: Int, val dy: Int) {
@@ -293,11 +294,14 @@ data class DungeonLevel(
     val monsters: List<Monster> = emptyList(),
     val mirrors: List<ChampionMirror> = emptyList()
 ) {
+    @Transient
+    private val tileLookup: Map<Int, DungeonTile> = tiles.associateBy { it.y * width + it.x }
+
     fun tileAt(x: Int, y: Int): DungeonTile {
         if (x !in 0 until width || y !in 0 until height) {
             return DungeonTile(x, y, TileType.WALL)
         }
-        return tiles.firstOrNull { it.x == x && it.y == y } ?: DungeonTile(x, y, TileType.WALL)
+        return tileLookup[y * width + x] ?: DungeonTile(x, y, TileType.WALL)
     }
 }
 

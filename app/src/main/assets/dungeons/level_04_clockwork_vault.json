@@ -264,7 +264,7 @@
     },
     {
       "id": "keyhole_vault_descent",
-      "x": 2,
+      "x": 3,
       "y": 0,
       "wallFacing": "SOUTH",
       "trigger": "KEYHOLE",

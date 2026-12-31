@@ -278,4 +278,53 @@ class GameEngineTest {
         val restored = SaveSerializer.deserialize(SaveSerializer.serialize(s)).getOrThrow()
         assertEquals(s.visitedTiles, restored.visitedTiles)
     }
+
+    @Test
+    fun nonGearCannotBeEquippedAndDeadCasterFallsBackOnPickup() {
+        val keyItem = Item("key_iron_crypt", "Iron Crypt Key", ItemCategory.KEY, 0.2f)
+        val sword = Item("wpn_sword", "Echo Blade", ItemCategory.WEAPON, 2.0f, attackPower = 12, preferredSlot = EquipmentSlot.RIGHT_HAND)
+        val deadChamp = Champion("c1", "Torin", "Vanguard", hp = 0, maxHp = 80, stamina = 80, maxStamina = 80, mana = 10, maxMana = 10, rightHand = sword, backpack = listOf(keyItem))
+        val liveChamp = Champion("c2", "Lyra", "Seer", hp = 50, maxHp = 60, stamina = 60, maxStamina = 60, mana = 40, maxMana = 40)
+        val level = DungeonLevel(
+            levelIndex = 0, name = "Test", width = 3, height = 3,
+            tiles = listOf(DungeonTile(1, 1, TileType.FLOOR)),
+            floorItems = listOf(FloorItem(Item("pot_test", "Vitality Flask", ItemCategory.POTION, 0.4f, healAmount = 20), x = 1, y = 1))
+        )
+        var s = GameState(partyX = 1, partyY = 1, activeCasterIndex = 0, champions = listOf(deadChamp, liveChamp), levels = listOf(level))
+
+        // Attempting to equip a KEY must not overwrite RIGHT_HAND weapon
+        assertFalse(GameEngine.isEquippable(keyItem))
+        s = GameEngine.equipFromBackpack(s, 0, 0)
+        assertEquals("wpn_sword", s.champions[0].rightHand?.id)
+        assertEquals(1, s.champions[0].backpack.size)
+
+        // Picking up floor loot while activeCasterIndex (0) is dead routes loot to living champion (1)
+        s = GameEngine.pickupFloorItem(s)
+        assertTrue(s.currentLevel.floorItems.isEmpty())
+        assertEquals(1, s.champions[1].backpack.size)
+        assertEquals("pot_test", s.champions[1].backpack.first().id)
+    }
+
+    @Test
+    fun starvationAndTorchBurnWorkAndRespectCheats() {
+        val torch = Item("torch_1", "Echo Torch", ItemCategory.TORCH, 1.0f, lightCharge = 50, preferredSlot = EquipmentSlot.LEFT_HAND)
+        val champ = Champion("c1", "Torin", "Vanguard", hp = 40, maxHp = 80, stamina = 0, maxStamina = 80, mana = 10, maxMana = 10, food = 0, water = 0, leftHand = torch)
+        val level = DungeonLevel(levelIndex = 0, name = "Test", width = 3, height = 3, tiles = listOf(DungeonTile(1, 1, TileType.FLOOR)))
+
+        // Normal tick 180 drains HP when starving & stamina == 0, and burns torch charge
+        var s = GameState(tick = 179L, partyX = 1, partyY = 1, champions = listOf(champ), levels = listOf(level))
+        s = GameEngine.stepTick(s)
+        assertEquals(39, s.champions[0].hp)
+        assertEquals(49, s.champions[0].leftHand?.lightCharge)
+
+        // With noSurvivalDecay + fullBright cheats active, neither HP nor torch drains
+        var cheated = GameState(
+            tick = 179L, partyX = 1, partyY = 1,
+            cheats = CheatConfig(noSurvivalDecay = true, fullBright = true),
+            champions = listOf(champ), levels = listOf(level)
+        )
+        cheated = GameEngine.stepTick(cheated)
+        assertEquals(40, cheated.champions[0].hp)
+        assertEquals(50, cheated.champions[0].leftHand?.lightCharge)
+    }
 }

@@ -136,7 +136,7 @@
     {
       "x": 1,
       "y": 3,
-      "type": "FLOOR"
+      "type": "WALL"
     },
     {
       "x": 2,
@@ -265,7 +265,7 @@
     },
     {
       "id": "keyhole_crypt_stairs",
-      "x": 2,
+      "x": 3,
       "y": 5,
       "wallFacing": "NORTH",
       "trigger": "KEYHOLE",

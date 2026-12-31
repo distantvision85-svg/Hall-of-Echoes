@@ -31,14 +31,19 @@ object GameEngine {
         return appendLog(state.copy(champions = restored), "Cheat: Party fully restored.")
     }
 
+    fun isEquippable(item: Item): Boolean =
+        item.preferredSlot != null ||
+            item.category in setOf(ItemCategory.WEAPON, ItemCategory.ARMOR, ItemCategory.TORCH)
+
     fun equipFromBackpack(state: GameState, champIndex: Int, backpackIndex: Int): GameState {
         val champ = state.champions.getOrNull(champIndex) ?: return state
         val item = champ.backpack.getOrNull(backpackIndex) ?: return state
+        if (!isEquippable(item)) return state
         val slot = item.preferredSlot ?: when (item.category) {
             ItemCategory.WEAPON -> EquipmentSlot.RIGHT_HAND
             ItemCategory.TORCH -> EquipmentSlot.LEFT_HAND
             ItemCategory.ARMOR -> EquipmentSlot.TORSO
-            else -> EquipmentSlot.RIGHT_HAND
+            else -> return state
         }
         val previous = champ.equippedItem(slot)
         val newPack = champ.backpack.toMutableList().apply {
@@ -331,34 +336,47 @@ object GameEngine {
             return appendLog(emitSound(triggerActuator(state, switch), SoundEvent.SWITCH), "Click! Mechanism activated.")
         }
 
-        val itemIdx = level.floorItems.indexOfFirst { it.x == state.partyX && it.y == state.partyY }
-        if (itemIdx >= 0 && state.champions.isNotEmpty()) {
-            val floorItem = level.floorItems[itemIdx]
-            val champIdx = state.activeCasterIndex.coerceIn(0, state.champions.lastIndex)
-            val champ = state.champions[champIdx]
-            val updatedChamp = when {
-                champ.rightHand == null && floorItem.item.category == ItemCategory.WEAPON -> champ.copy(rightHand = floorItem.item)
-                champ.leftHand == null && floorItem.item.category == ItemCategory.TORCH -> champ.copy(leftHand = floorItem.item)
-                else -> champ.copy(backpack = champ.backpack + floorItem.item)
-            }
-            val newLevels = state.levels.toMutableList()
-            newLevels[state.currentLevelIndex] = level.copy(
-                floorItems = level.floorItems.filterIndexed { i, _ -> i != itemIdx }
-            )
-            val newChamps = state.champions.toMutableList().apply { this[champIdx] = updatedChamp }
-            val won = state.hasWon || floorItem.item.id == "relic_echo_crown"
-            val pickupMsg = if (floorItem.item.id == "relic_echo_crown") {
-                "${champ.name} claims the Crown of Echoes! The labyrinth's curse is broken!"
-            } else {
-                "${champ.name} picked up ${floorItem.item.name}."
-            }
-            return appendLog(
-                emitSound(state.copy(levels = newLevels, champions = newChamps, hasWon = won), SoundEvent.PICKUP),
-                pickupMsg
-            )
-        }
+        return pickupFloorItem(state)
+    }
 
-        return state
+    fun floorItemsAtParty(state: GameState): List<FloorItem> =
+        state.currentLevel.floorItems.filter { it.x == state.partyX && it.y == state.partyY }
+
+    fun pickupFloorItem(state: GameState): GameState {
+        val level = state.currentLevel
+        val itemIdx = level.floorItems.indexOfFirst { it.x == state.partyX && it.y == state.partyY }
+        if (itemIdx < 0 || state.champions.isEmpty()) return state
+
+        val preferredIdx = state.activeCasterIndex.coerceIn(0, state.champions.lastIndex)
+        val champIdx = if (state.champions[preferredIdx].isAlive) {
+            preferredIdx
+        } else {
+            state.champions.indexOfFirst { it.isAlive }
+        }
+        if (champIdx < 0) return state
+
+        val floorItem = level.floorItems[itemIdx]
+        val champ = state.champions[champIdx]
+        val updatedChamp = when {
+            champ.rightHand == null && floorItem.item.category == ItemCategory.WEAPON -> champ.copy(rightHand = floorItem.item)
+            champ.leftHand == null && floorItem.item.category == ItemCategory.TORCH -> champ.copy(leftHand = floorItem.item)
+            else -> champ.copy(backpack = champ.backpack + floorItem.item)
+        }
+        val newLevels = state.levels.toMutableList()
+        newLevels[state.currentLevelIndex] = level.copy(
+            floorItems = level.floorItems.filterIndexed { i, _ -> i != itemIdx }
+        )
+        val newChamps = state.champions.toMutableList().apply { this[champIdx] = updatedChamp }
+        val won = state.hasWon || floorItem.item.id == "relic_echo_crown"
+        val pickupMsg = if (floorItem.item.id == "relic_echo_crown") {
+            "${champ.name} claims the Crown of Echoes! The labyrinth's curse is broken!"
+        } else {
+            "${champ.name} picked up ${floorItem.item.name}."
+        }
+        return appendLog(
+            emitSound(state.copy(levels = newLevels, champions = newChamps, hasWon = won), SoundEvent.PICKUP),
+            pickupMsg
+        )
     }
 
     fun selectRune(state: GameState, rune: String): GameState {
@@ -816,6 +834,8 @@ object GameEngine {
 
     private fun advanceChampions(state: GameState, tick: Long): GameState {
         val decaySurvival = !state.cheats.noSurvivalDecay && tick % 60L == 0L
+        val starvationTick = !state.cheats.noSurvivalDecay && tick > 0L && tick % 180L == 0L
+        val burnTorch = !state.cheats.fullBright && tick > 0L && tick % 90L == 0L
         val regenMana = tick % 18L == 0L
         val decayLight = !state.cheats.fullBright && tick % 120L == 0L && state.magicalLightLevel > 0
 
@@ -824,18 +844,33 @@ object GameEngine {
                 val cd = if (state.cheats.rapidAttack) 0 else (c.actionCooldownTicks - 1).coerceAtLeast(0)
                 val nextFood = if (decaySurvival) (c.food - 1).coerceAtLeast(0) else c.food
                 val nextWater = if (decaySurvival) (c.water - 1).coerceAtLeast(0) else c.water
+                val starving = nextFood == 0 || nextWater == 0
                 val nextMana = if (state.cheats.infiniteMana) c.maxMana
                     else if (regenMana) (c.mana + if (state.isSleeping) 4 else 1).coerceAtMost(c.maxMana) else c.mana
-                val nextStam = if (state.cheats.infiniteStamina) c.maxStamina
+                val baseStam = if (state.cheats.infiniteStamina) c.maxStamina
                     else if (regenMana) (c.stamina + if (state.isSleeping) 8 else 2).coerceAtMost(c.maxStamina) else c.stamina
-                val nextHp = if (regenMana && state.isSleeping) (c.hp + 3).coerceAtMost(c.maxHp) else c.hp
+                val nextStam = if (starving && starvationTick && !state.cheats.infiniteStamina) {
+                    (baseStam - 2).coerceAtLeast(0)
+                } else baseStam
+                val baseHp = if (regenMana && state.isSleeping && !starving) (c.hp + 3).coerceAtMost(c.maxHp) else c.hp
+                val nextHp = if (starving && starvationTick && nextStam == 0 && !state.cheats.godMode) {
+                    (baseHp - 1).coerceAtLeast(0)
+                } else baseHp
+                val nextLeft = if (burnTorch && c.leftHand?.category == ItemCategory.TORCH && c.leftHand.lightCharge > 0) {
+                    c.leftHand.copy(lightCharge = (c.leftHand.lightCharge - 1).coerceAtLeast(0))
+                } else c.leftHand
+                val nextRight = if (burnTorch && c.rightHand?.category == ItemCategory.TORCH && c.rightHand.lightCharge > 0) {
+                    c.rightHand.copy(lightCharge = (c.rightHand.lightCharge - 1).coerceAtLeast(0))
+                } else c.rightHand
                 c.copy(
                     actionCooldownTicks = cd,
                     food = nextFood,
                     water = nextWater,
                     mana = nextMana,
                     stamina = nextStam,
-                    hp = nextHp
+                    hp = nextHp,
+                    leftHand = nextLeft,
+                    rightHand = nextRight
                 )
             }
         }
