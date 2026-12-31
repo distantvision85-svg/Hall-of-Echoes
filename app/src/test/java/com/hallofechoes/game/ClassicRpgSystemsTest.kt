@@ -7,14 +7,14 @@ import org.junit.Test
 class ClassicRpgSystemsTest {
 
     private fun testLevel(monsters: List<Monster> = emptyList()): DungeonLevel {
-        val tiles = List(5) { y ->
-            List(5) { x ->
+        val tiles = (0 until 5).flatMap { y ->
+            (0 until 5).map { x ->
                 val isWall = x == 0 || y == 0 || x == 4 || y == 4
-                Tile(if (isWall) TileType.WALL else TileType.FLOOR)
+                DungeonTile(x, y, if (isWall) TileType.WALL else TileType.FLOOR)
             }
         }
         return DungeonLevel(
-            index = 0,
+            levelIndex = 0,
             name = "Test Hall",
             width = 5,
             height = 5,
