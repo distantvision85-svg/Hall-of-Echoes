@@ -16,7 +16,7 @@ import com.hallofechoes.game.engine.RuneMagic
 import com.hallofechoes.game.engine.SoundEvent
 
 @Composable
-fun DungeonHudScreen(viewModel: GameViewModel) {
+fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {}) {
     val state by viewModel.state.collectAsState()
     val isMuted by viewModel.isMuted.collectAsState()
     val saveSlots by viewModel.saveSlots.collectAsState()
@@ -74,7 +74,8 @@ fun DungeonHudScreen(viewModel: GameViewModel) {
             onLoadSlot = { viewModel.loadFromSlot(it) },
             onDeleteSlot = { viewModel.deleteSlot(it) },
             onNewGame = { viewModel.startNewExpedition() },
-            onDismiss = { showSaveSlots = false }
+            onDismiss = { showSaveSlots = false },
+            onReturnToTitle = onReturnToTitle
         )
     }
 

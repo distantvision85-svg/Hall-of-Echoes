@@ -25,6 +25,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _isMuted = MutableStateFlow(false)
     val isMuted: StateFlow<Boolean> = _isMuted.asStateFlow()
 
+    @Volatile
+    private var isPaused: Boolean = true
+
     private val _state = MutableStateFlow(loadInitialState(application))
     val state: StateFlow<GameState> = _state.asStateFlow()
 
@@ -35,7 +38,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             while (isActive) {
                 delay(166L)
-                _state.update { GameEngine.stepTick(it) }
+                if (!isPaused) {
+                    _state.update { GameEngine.stepTick(it) }
+                }
             }
         }
         viewModelScope.launch {
@@ -111,6 +116,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         runCatching {
             slotFile(slotNumber).delete()
             _saveSlots.value = readSlotSummaries()
+        }
+    }
+
+    fun setPaused(paused: Boolean) {
+        isPaused = paused
+    }
+
+    fun continueLatestSave() {
+        val latest = _saveSlots.value.filter { it.exists }.maxByOrNull { it.tick }
+        if (latest != null) {
+            loadFromSlot(latest.slotNumber)
         }
     }
 

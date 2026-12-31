@@ -24,7 +24,9 @@ fun SaveSlotsDialog(
     onLoadSlot: (Int) -> Unit,
     onDeleteSlot: (Int) -> Unit,
     onNewGame: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    allowSave: Boolean = true,
+    onReturnToTitle: (() -> Unit)? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -65,17 +67,19 @@ fun SaveSlotsDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Button(
-                                    onClick = {
-                                        onSaveSlot(slot.slotNumber)
-                                        onDismiss()
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(30.dp)
-                                ) {
-                                    Text("Save", fontSize = 11.sp)
+                                if (allowSave) {
+                                    Button(
+                                        onClick = {
+                                            onSaveSlot(slot.slotNumber)
+                                            onDismiss()
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(30.dp)
+                                    ) {
+                                        Text("Save", fontSize = 11.sp)
+                                    }
                                 }
                                 OutlinedButton(
                                     onClick = {
@@ -111,6 +115,18 @@ fun SaveSlotsDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Start New Expedition", color = Color(0xFFFFD166), fontSize = 12.sp)
+                }
+
+                if (onReturnToTitle != null) {
+                    TextButton(
+                        onClick = {
+                            onDismiss()
+                            onReturnToTitle()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Return to Title Screen", color = Color(0xFF9FB0C7), fontSize = 12.sp)
+                    }
                 }
             }
         },

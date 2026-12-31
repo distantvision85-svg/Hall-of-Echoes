@@ -3,16 +3,47 @@ package com.hallofechoes.game
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.*
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hallofechoes.game.ui.DungeonHudScreen
 import com.hallofechoes.game.ui.GameViewModel
+import com.hallofechoes.game.ui.TitleScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             val vm: GameViewModel = viewModel()
-            DungeonHudScreen(viewModel = vm)
+            val saveSlots by vm.saveSlots.collectAsState()
+            var inTitleScreen by remember { mutableStateOf(true) }
+
+            LaunchedEffect(inTitleScreen) {
+                vm.setPaused(inTitleScreen)
+            }
+
+            if (inTitleScreen) {
+                TitleScreen(
+                    saveSlots = saveSlots,
+                    onContinue = {
+                        vm.continueLatestSave()
+                        inTitleScreen = false
+                    },
+                    onNewExpedition = {
+                        vm.startNewExpedition()
+                        inTitleScreen = false
+                    },
+                    onLoadSlot = { slot ->
+                        vm.loadFromSlot(slot)
+                        inTitleScreen = false
+                    },
+                    onDeleteSlot = { slot -> vm.deleteSlot(slot) }
+                )
+            } else {
+                DungeonHudScreen(
+                    viewModel = vm,
+                    onReturnToTitle = { inTitleScreen = true }
+                )
+            }
         }
     }
 }
