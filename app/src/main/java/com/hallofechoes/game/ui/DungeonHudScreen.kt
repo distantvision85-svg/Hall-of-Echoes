@@ -261,6 +261,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
 
     val mirrorAhead = GameEngine.facingMirror(state)
     val fountainAhead = GameEngine.facingFountain(state)
+    val altarAhead = GameEngine.facingAltar(state)
     val feetLoot = GameEngine.floorItemsAtParty(state)
     val cobbleBmp = art.uiSprite("cobble_tile")
     val runeStoneBmp = art.uiSprite("runestone_tile")
@@ -417,6 +418,18 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                         .fillMaxWidth()
                         .height(touchH)
                 ) { Text("Drink from Crystal Fountain", maxLines = 1) }
+                altarAhead -> FilledTonalButton(
+                    onClick = { viewModel.interact() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(touchH)
+                ) {
+                    val hasFallen = state.champions.any { !it.isAlive }
+                    Text(
+                        if (hasFallen) "Altar of Vi: Revive Fallen" else "Pray at Altar of Vi",
+                        maxLines = 1
+                    )
+                }
                 feetLoot.isNotEmpty() -> {
                     val firstLoot = feetLoot.first().item
                     val extra = if (feetLoot.size > 1) " (+${feetLoot.size - 1})" else ""
@@ -875,16 +888,43 @@ private fun GothicMiniChampionFrame(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (portrait != null) {
-                    Image(
-                        bitmap = portrait,
-                        contentDescription = champion.name,
-                        contentScale = ContentScale.Crop,
-                        colorFilter = if (champion.isAlive) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
+                    val isPoisoned = champion.isAlive && champion.poisonTicks > 0
+                    Box(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(RoundedCornerShape(3.dp))
-                            .border(1.dp, tokens.bronzeTrim.copy(alpha = 0.8f), RoundedCornerShape(3.dp))
-                    )
+                            .border(
+                                width = if (isPoisoned) 1.5.dp else 1.dp,
+                                color = if (isPoisoned) tokens.runeKai else tokens.bronzeTrim.copy(alpha = 0.8f),
+                                shape = RoundedCornerShape(3.dp)
+                            )
+                    ) {
+                        Image(
+                            bitmap = portrait,
+                            contentDescription = champion.name,
+                            contentScale = ContentScale.Crop,
+                            colorFilter = if (champion.isAlive) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
+                            modifier = Modifier.matchParentSize()
+                        )
+                        if (isPoisoned) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .background(tokens.runeKai.copy(alpha = 0.22f))
+                            )
+                            Text(
+                                text = "PSN",
+                                color = tokens.runeKai,
+                                fontSize = 6.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .background(tokens.shellBg.copy(alpha = 0.85f))
+                                    .padding(horizontal = 2.dp)
+                            )
+                        }
+                    }
                 }
                 Row(
                     modifier = Modifier

@@ -41,7 +41,8 @@ enum class TileType {
     TELEPORTER,
     ILLUSORY_WALL,
     MIRROR,
-    FOUNTAIN
+    FOUNTAIN,
+    ALTAR
 }
 
 @Serializable
@@ -96,7 +97,7 @@ data class DungeonTile(
     val hasTorchSconce: Boolean = false
 ) {
     fun isPassable(): Boolean = when (type) {
-        TileType.WALL, TileType.MIRROR, TileType.FOUNTAIN -> false
+        TileType.WALL, TileType.MIRROR, TileType.FOUNTAIN, TileType.ALTAR -> false
         TileType.FLOOR, TileType.STAIRS_UP, TileType.STAIRS_DOWN, TileType.TELEPORTER, TileType.ILLUSORY_WALL -> true
         TileType.PIT -> true
         TileType.DOOR -> doorState == DoorState.OPEN || doorProgress >= 3

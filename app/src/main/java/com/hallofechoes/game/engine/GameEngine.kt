@@ -197,6 +197,12 @@ object GameEngine {
         return state.currentLevel.tileAt(fx, fy).type == TileType.FOUNTAIN
     }
 
+    fun facingAltar(state: GameState): Boolean {
+        val fx = state.partyX + state.partyFacing.dx
+        val fy = state.partyY + state.partyFacing.dy
+        return state.currentLevel.tileAt(fx, fy).type == TileType.ALTAR
+    }
+
     fun revealAroundParty(state: GameState): GameState {
         val lvlIdx = state.currentLevelIndex
         val currentSet = state.visitedTiles[lvlIdx].orEmpty().toMutableSet()
@@ -366,6 +372,32 @@ object GameEngine {
             )
         }
 
+        if (facingAltar(state)) {
+            val fallenNames = state.champions.filter { !it.isAlive }.map { it.name }
+            val blessed = state.champions.map { c ->
+                if (!c.isAlive) {
+                    c.copy(
+                        hp = (c.maxHp / 2).coerceAtLeast(1),
+                        stamina = (c.maxStamina * 6 / 10).coerceAtLeast(1),
+                        wounds = emptySet(),
+                        poisonTicks = 0
+                    )
+                } else {
+                    c.copy(
+                        hp = (c.hp + 15).coerceAtMost(c.maxHp),
+                        wounds = emptySet(),
+                        poisonTicks = 0
+                    )
+                }
+            }
+            val msg = if (fallenNames.isNotEmpty()) {
+                "The Altar of Vi flares with emerald light, reviving ${fallenNames.joinToString(", ")}!"
+            } else {
+                "The Altar of Vi cleanses poison and mends the party's wounds."
+            }
+            return appendLog(emitSound(state.copy(champions = blessed), SoundEvent.SPELL), msg)
+        }
+
         val switch = level.actuators.firstOrNull { act ->
             act.x == frontX && act.y == frontY &&
                 (act.trigger == ActuatorTrigger.WALL_SWITCH || act.trigger == ActuatorTrigger.KEYHOLE) &&
@@ -449,7 +481,7 @@ object GameEngine {
         SpellEffect.LIGHTNING_BOLT, SpellEffect.DISPEL_SHADOW, SpellEffect.TRUE_SIGHT -> HiddenSkill.AIR
         SpellEffect.OPEN_DOOR, SpellEffect.TELEKINESIS -> HiddenSkill.EARTH
         SpellEffect.POISON_BOLT, SpellEffect.FREEZE_FOES -> HiddenSkill.WATER
-        SpellEffect.BREW_HEALTH_POTION, SpellEffect.BREW_CURE_POTION, SpellEffect.PARTY_HEAL -> HiddenSkill.HEAL
+        SpellEffect.BREW_HEALTH_POTION, SpellEffect.BREW_CURE_POTION, SpellEffect.PARTY_HEAL, SpellEffect.REVIVE_ALLY -> HiddenSkill.HEAL
         SpellEffect.BREW_STAMINA_POTION, SpellEffect.BREW_MANA_POTION -> HiddenSkill.IDENTIFY
         SpellEffect.PARTY_SHIELD -> HiddenSkill.DEFEND
     }
@@ -661,6 +693,30 @@ object GameEngine {
                     next.copy(partyShieldBonus = shieldBonus, partyShieldTicks = shieldTicks, magicalLightLevel = light),
                     "${caster.name} invokes Flame Ward (+$shieldBonus armor)."
                 )
+            }
+
+            SpellEffect.REVIVE_ALLY -> {
+                val fallenIdx = next.champions.indexOfFirst { !it.isAlive }
+                if (fallenIdx >= 0) {
+                    val fallen = next.champions[fallenIdx]
+                    val pct = (25 + power * 10).coerceAtMost(85)
+                    val revived = fallen.copy(
+                        hp = (fallen.maxHp * pct / 100).coerceAtLeast(1),
+                        stamina = (fallen.maxStamina / 2).coerceAtLeast(1),
+                        wounds = emptySet(),
+                        poisonTicks = 0
+                    )
+                    val updated = next.champions.toMutableList().apply { this[fallenIdx] = revived }
+                    appendLog(next.copy(champions = updated), "${caster.name} invokes Vi Revival! ${fallen.name} rises again.")
+                } else {
+                    val mended = next.champions.map { c ->
+                        c.copy(
+                            hp = (c.hp + 10 * power).coerceAtMost(c.maxHp),
+                            poisonTicks = 0
+                        )
+                    }
+                    appendLog(next.copy(champions = mended), "${caster.name} channels Vi Revival, cleansing and mending the party.")
+                }
             }
         }
 

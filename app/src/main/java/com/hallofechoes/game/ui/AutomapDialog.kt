@@ -81,6 +81,7 @@ fun AutomapDialog(
                                     TileType.ILLUSORY_WALL -> if (revealAll) tokens.accentSecondary else biome.wallSecondary
                                     TileType.MIRROR -> tokens.accentSecondary
                                     TileType.FOUNTAIN -> tokens.manaAccent
+                                    TileType.ALTAR -> tokens.runeKai
                                 }
                                 drawRect(tileColor, Offset(left + 1f, top + 1f), Size(cell - 2f, cell - 2f))
                             }
@@ -107,7 +108,7 @@ fun AutomapDialog(
                 }
 
                 Text(
-                    "Gold: Party / Stairs Down · Blue: Stairs Up / Fountain · Bronze: Door · Red: Pit / Foe",
+                    "Gold: Party / Stairs Down · Blue: Stairs Up / Fountain · Green: Altar of Vi · Bronze: Door · Red: Pit / Foe",
                     color = tokens.textMuted,
                     fontSize = 10.sp
                 )

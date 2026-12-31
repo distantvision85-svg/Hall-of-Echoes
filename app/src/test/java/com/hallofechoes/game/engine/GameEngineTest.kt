@@ -89,9 +89,9 @@ class GameEngineTest {
 
     @Test
     fun grimoireContainsSixteenUniqueResolvableSpells() {
-        assertEquals(16, RuneMagic.spellBook.size)
+        assertEquals(17, RuneMagic.spellBook.size)
         val sequences = RuneMagic.spellBook.map { it.sequence }.toSet()
-        assertEquals(16, sequences.size)
+        assertEquals(17, sequences.size)
         for (spell in RuneMagic.spellBook) {
             val resolved = RuneMagic.resolveSpell(listOf("KAI") + spell.sequence)
             assertNotNull("Spell ${spell.name} must resolve", resolved)

@@ -37,7 +37,8 @@ enum class SpellEffect {
     BREW_CURE_POTION,
     PARTY_SHIELD,
     PARTY_HEAL,
-    FIRE_SHIELD
+    FIRE_SHIELD,
+    REVIVE_ALLY
 }
 
 object RuneMagic {
@@ -185,6 +186,14 @@ object RuneMagic {
             baseMana = 5,
             effect = SpellEffect.FIRE_SHIELD,
             description = "Raises a radiant ward and adds magical light."
+        ),
+        SpellDefinition(
+            sequence = listOf("VIT", "FLX", "VITL"),
+            name = "Vi Revival",
+            school = SkillClass.PRIEST,
+            baseMana = 12,
+            effect = SpellEffect.REVIVE_ALLY,
+            description = "Calls a fallen champion back from the echo, or mends the living."
         )
     )
 

@@ -11,37 +11,37 @@
     "ASHLAR": {
       "wallPath": "art/biomes/wall_ashlar.webp",
       "emissivePath": null,
-      "width": 384,
-      "height": 384,
-      "bytes": 28706
+      "width": 512,
+      "height": 512,
+      "bytes": 59226
     },
     "CRYPT": {
       "wallPath": "art/biomes/wall_crypt.webp",
       "emissivePath": null,
-      "width": 384,
-      "height": 384,
-      "bytes": 28104
+      "width": 512,
+      "height": 512,
+      "bytes": 65098
     },
     "AQUEDUCT": {
       "wallPath": "art/biomes/wall_aqueduct.webp",
       "emissivePath": null,
-      "width": 384,
-      "height": 384,
-      "bytes": 24104
+      "width": 512,
+      "height": 512,
+      "bytes": 52414
     },
     "CLOCKWORK": {
       "wallPath": "art/biomes/wall_clockwork.webp",
       "emissivePath": null,
-      "width": 384,
-      "height": 384,
-      "bytes": 28520
+      "width": 512,
+      "height": 512,
+      "bytes": 57062
     },
     "SANCTUM": {
       "wallPath": "art/biomes/wall_sanctum.webp",
       "emissivePath": null,
-      "width": 384,
-      "height": 384,
-      "bytes": 34832
+      "width": 512,
+      "height": 512,
+      "bytes": 30410
     }
   },
   "door": {
@@ -406,6 +406,18 @@
       "width": 126,
       "height": 128,
       "bytes": 9810
+    },
+    "weapon_unarmed": {
+      "path": "art/ui/weapon_unarmed.webp",
+      "width": 192,
+      "height": 192,
+      "bytes": 5310
+    },
+    "weapon_bow": {
+      "path": "art/ui/weapon_bow.webp",
+      "width": 192,
+      "height": 192,
+      "bytes": 5186
     }
   }
 }

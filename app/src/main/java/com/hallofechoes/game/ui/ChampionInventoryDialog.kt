@@ -67,6 +67,15 @@ fun ChampionInventoryDialog(
                 Text("STR ${champion.strength}  •  DEX ${champion.dexterity}  •  WIS ${champion.wisdom}  •  VIT ${champion.vitality}", color = tokens.textPrimary, fontSize = 11.sp)
                 Text("Anti-Magic ${champion.antiMagic}  •  Anti-Fire ${champion.antiFire}  •  Food ${champion.food}/1024  •  Water ${champion.water}/1024", color = tokens.textMuted, fontSize = 11.sp)
 
+                if (champion.isAlive && champion.poisonTicks > 0) {
+                    Text(
+                        text = "Status: Poisoned (cast Purify or Sanctuary Mend)",
+                        color = tokens.runeKai,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
                 if (champion.wounds.isNotEmpty()) {
                     Text(
                         text = "Wounds: ${champion.wounds.joinToString(", ") { it.name }}",

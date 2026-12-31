@@ -222,7 +222,7 @@ fun DungeonViewport(
                 val leftTile = level.tileAt(cx + leftDir.dx, cy + leftDir.dy)
                 val rightTile = level.tileAt(cx + rightDir.dx, cy + rightDir.dy)
 
-                if (leftTile.type == TileType.WALL || leftTile.type == TileType.MIRROR || leftTile.type == TileType.FOUNTAIN) {
+                if (leftTile.type == TileType.WALL || leftTile.type == TileType.MIRROR || leftTile.type == TileType.FOUNTAIN || leftTile.type == TileType.ALTAR) {
                     drawBeveledSideWall(
                         outerX = nextInsetX, outerTop = nextInsetY, outerBot = h - nextInsetY,
                         innerX = insetX, innerTop = insetY, innerBot = h - insetY,
@@ -233,7 +233,7 @@ fun DungeonViewport(
                     )
                 }
 
-                if (rightTile.type == TileType.WALL || rightTile.type == TileType.MIRROR || rightTile.type == TileType.FOUNTAIN) {
+                if (rightTile.type == TileType.WALL || rightTile.type == TileType.MIRROR || rightTile.type == TileType.FOUNTAIN || rightTile.type == TileType.ALTAR) {
                     drawBeveledSideWall(
                         outerX = w - nextInsetX, outerTop = nextInsetY, outerBot = h - nextInsetY,
                         innerX = w - insetX, innerTop = insetY, innerBot = h - insetY,
@@ -341,19 +341,35 @@ fun DungeonViewport(
                     )
                 }
 
-                // Flying arcane projectiles
+                // Flying arcane projectiles (distinct hostile crimson/venom vs. party spells)
                 val proj = state.projectiles.firstOrNull { it.x == cx && it.y == cy }
                 if (proj != null) {
-                    val orbColor = if (proj.name.contains("Venom", ignoreCase = true)) tokens.success else biome.torchGlow
+                    val isPoisonProj = proj.isPoisonous || proj.name.contains("Venom", ignoreCase = true)
+                    val orbColor = when {
+                        isPoisonProj -> tokens.runeKai
+                        !proj.fromParty -> tokens.danger
+                        else -> biome.torchGlow
+                    }
+                    val coreColor = if (!proj.fromParty) tokens.accentPrimary else tokens.textPrimary
                     val r = (24f - depth * 4.5f).coerceAtLeast(9f)
+                    val center = Offset(w * 0.5f, h * 0.5f)
+                    if (!proj.fromParty) {
+                        val ringColor = if (isPoisonProj) tokens.runeKai else tokens.runeVex
+                        drawCircle(
+                            color = ringColor.copy(alpha = 0.72f),
+                            radius = r * 1.25f,
+                            center = center,
+                            style = Stroke(width = 3f)
+                        )
+                    }
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(tokens.textPrimary, orbColor.copy(alpha = 0.75f), Color.Transparent),
-                            center = Offset(w * 0.5f, h * 0.5f),
-                            radius = r * 1.7f
+                            colors = listOf(coreColor, orbColor.copy(alpha = 0.85f), Color.Transparent),
+                            center = center,
+                            radius = r * 1.75f
                         ),
-                        radius = r * 1.7f,
-                        center = Offset(w * 0.5f, h * 0.5f)
+                        radius = r * 1.75f,
+                        center = center
                     )
                 }
             }
@@ -788,6 +804,55 @@ private fun DrawScope.drawCenterTile(
                 color = tokens.accentSecondary.copy(alpha = 0.78f * shade),
                 topLeft = Offset(bx + 6f, by + 3f),
                 size = Size(basinW - 12f, basinH * 0.42f)
+            )
+        }
+        TileType.ALTAR -> {
+            drawBeveledMasonryRect(left, top, width, height, biome, wallTexture, shade)
+            val nicheW = width * 0.54f
+            val nicheH = height * 0.56f
+            val nx = left + (width - nicheW) * 0.5f
+            val ny = top + height * 0.22f
+            drawRoundRect(
+                color = tokens.shellBg.copy(alpha = 0.88f),
+                topLeft = Offset(nx, ny),
+                size = Size(nicheW, nicheH),
+                cornerRadius = CornerRadius(14f, 14f)
+            )
+            drawRoundRect(
+                color = tokens.accentPrimary.copy(alpha = 0.85f * shade),
+                topLeft = Offset(nx, ny),
+                size = Size(nicheW, nicheH),
+                cornerRadius = CornerRadius(14f, 14f),
+                style = Stroke(width = 3f)
+            )
+            val cx = left + width * 0.5f
+            val cy = ny + nicheH * 0.46f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(tokens.runeKai.copy(alpha = 0.72f * shade * flicker), Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = nicheW * 0.48f
+                ),
+                radius = nicheW * 0.48f,
+                center = Offset(cx, cy)
+            )
+            // Carved Altar of Vi cross / chalice sigil
+            drawLine(
+                color = tokens.accentPrimary.copy(alpha = 0.92f * shade),
+                start = Offset(cx, cy - nicheH * 0.22f),
+                end = Offset(cx, cy + nicheH * 0.24f),
+                strokeWidth = 4f
+            )
+            drawLine(
+                color = tokens.accentPrimary.copy(alpha = 0.92f * shade),
+                start = Offset(cx - nicheW * 0.20f, cy - nicheH * 0.04f),
+                end = Offset(cx + nicheW * 0.20f, cy - nicheH * 0.04f),
+                strokeWidth = 4f
+            )
+            drawCircle(
+                color = tokens.runeKai.copy(alpha = 0.95f * shade),
+                radius = nicheW * 0.10f,
+                center = Offset(cx, cy - nicheH * 0.04f)
             )
         }
         TileType.STAIRS_DOWN, TileType.STAIRS_UP -> {
