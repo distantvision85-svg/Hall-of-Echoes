@@ -26,13 +26,14 @@ data class ArtAssetEntrySpec(
 
 @Serializable
 data class ArtManifestSpec(
-    val schemaVersion: String = "1.2.0",
+    val schemaVersion: String = "1.3.3",
     val title: ArtAssetEntrySpec = ArtAssetEntrySpec(),
     val biomes: Map<String, ArtAssetEntrySpec> = emptyMap(),
     val door: ArtAssetEntrySpec = ArtAssetEntrySpec(),
     val monsters: Map<String, ArtAssetEntrySpec> = emptyMap(),
     val items: Map<String, ArtAssetEntrySpec> = emptyMap(),
-    val portraits: Map<String, ArtAssetEntrySpec> = emptyMap()
+    val portraits: Map<String, ArtAssetEntrySpec> = emptyMap(),
+    val ui: Map<String, ArtAssetEntrySpec> = emptyMap()
 )
 
 @Immutable
@@ -52,9 +53,30 @@ class ArtAssetBank(
     val doorBitmap: ImageBitmap? = null,
     val monsters: Map<String, SpriteAsset> = emptyMap(),
     val items: Map<String, SpriteAsset> = emptyMap(),
-    val portraits: Map<String, ImageBitmap> = emptyMap()
+    val portraits: Map<String, ImageBitmap> = emptyMap(),
+    val uiSprites: Map<String, ImageBitmap> = emptyMap()
 ) {
     fun biomeWall(style: BiomeStyle): SpriteAsset? = biomeWalls[style]
+
+    fun uiSprite(key: String): ImageBitmap? = uiSprites[key.lowercase()]
+
+    fun championGem(slotIndex: Int): ImageBitmap? = when (slotIndex % 4) {
+        0 -> uiSprites["gem_ruby"]
+        1 -> uiSprites["gem_emerald"]
+        2 -> uiSprites["gem_sapphire"]
+        else -> uiSprites["gem_topaz"]
+    }
+
+    fun weaponIconFor(item: Item?): ImageBitmap? {
+        val text = "${item?.id.orEmpty()} ${item?.name.orEmpty()}".lowercase()
+        val key = when {
+            text.contains("staff") || text.contains("wand") || text.contains("rod") || text.contains("scepter") -> "weapon_staff"
+            text.contains("dirk") || text.contains("dagger") || text.contains("knife") || text.contains("bow") || text.contains("sling") -> "weapon_dirk"
+            text.contains("blade") || text.contains("sword") || text.contains("falchion") || text.contains("sabre") || text.contains("rapier") || text.contains("axe") -> "weapon_runeblade"
+            else -> "weapon_mace"
+        }
+        return uiSprites[key]
+    }
 
     fun monsterSprite(kind: String): SpriteAsset? =
         monsters[kind.lowercase()] ?: monsters["sentinel"]
@@ -150,6 +172,13 @@ class ArtAssetBank(
                 }
             }
 
+            val uiSprites = buildMap {
+                for ((key, entry) in spec.ui) {
+                    val bmp = decodeAssetBitmap(context, entry.path) ?: continue
+                    put(key.lowercase(), bmp)
+                }
+            }
+
             ArtAssetBank(
                 titleBg = titleBg,
                 titleEmissive = titleEm,
@@ -157,7 +186,8 @@ class ArtAssetBank(
                 doorBitmap = door,
                 monsters = monsters,
                 items = items,
-                portraits = portraits
+                portraits = portraits,
+                uiSprites = uiSprites
             )
         }.getOrElse { EMPTY }
     }

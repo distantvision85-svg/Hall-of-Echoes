@@ -19,29 +19,41 @@ enum class ParticleKind { EMBERS, SPORES, DROPLETS, SPARKS, RUNES }
 
 @Serializable
 data class ThemeTokenSpec(
-    val shellBg: String = "#0E1016",
-    val surfaceBg: String = "#171B24",
-    val elevatedSurfaceBg: String = "#222836",
-    val screenBg: String = "#090B10",
-    val accentPrimary: String = "#FFD166",
-    val accentSecondary: String = "#5CE1E6",
-    val borderColor: String = "#465066",
-    val textPrimary: String = "#EDF2FA",
-    val textMuted: String = "#A8B6CC",
-    val danger: String = "#FF7575",
-    val success: String = "#5BE4A8",
-    val manaAccent: String = "#74BDFF",
-    val modalBackdrop: String = "#CC080A0F",
-    val modalCard: String = "#161A23",
-    val activeRowBg: String = "#283952",
-    val tabActiveBg: String = "#344E78",
-    val buttonFill: String = "#273144",
-    val buttonBorder: String = "#546380"
+    val shellBg: String = "#0B0A09",
+    val surfaceBg: String = "#161413",
+    val elevatedSurfaceBg: String = "#211E1B",
+    val screenBg: String = "#060606",
+    val accentPrimary: String = "#F4D080",
+    val accentSecondary: String = "#4EE2FF",
+    val borderColor: String = "#8A7448",
+    val textPrimary: String = "#EDE6D6",
+    val textMuted: String = "#B8AE9A",
+    val danger: String = "#E05A52",
+    val success: String = "#4EC66E",
+    val manaAccent: String = "#4A9BFF",
+    val modalBackdrop: String = "#CC080706",
+    val modalCard: String = "#161412",
+    val activeRowBg: String = "#26211B",
+    val tabActiveBg: String = "#332B21",
+    val buttonFill: String = "#24201C",
+    val buttonBorder: String = "#786544",
+    val bronzeTrim: String = "#B8924A",
+    val cobbleMortar: String = "#0A0909",
+    val runeSol: String = "#FFA22E",
+    val runeVel: String = "#4EE2FF",
+    val runeKai: String = "#56E27C",
+    val runeOrn: String = "#52A2FF",
+    val runeVex: String = "#C470FF",
+    val runeAex: String = "#F5EED0",
+    val gemRuby: String = "#DA3A3A",
+    val gemEmerald: String = "#38C66C",
+    val gemSapphire: String = "#4094EC",
+    val gemTopaz: String = "#EBAE34"
 )
 
 @Serializable
 data class LayoutSpec(
-    val viewportHeightFraction: Float = 0.36f,
+    val viewportHeightFraction: Float = 0.42f,
     val minTouchTargetDp: Int = 48,
     val minControlGapDp: Int = 6,
     val maxControlsPerRow: Int = 5,
@@ -71,8 +83,8 @@ data class BiomeSpec(
 @Serializable
 data class UiBlueprintSpec(
     val blueprintId: String = "hall_of_echoes_torchlit_stone",
-    val version: String = "1.1.0",
-    val displayName: String = "Torchlit Stone & Arcane Bronze",
+    val version: String = "1.3.3",
+    val displayName: String = "Gothic Stone & Runic Bronze",
     val tokens: ThemeTokenSpec = ThemeTokenSpec(),
     val layout: LayoutSpec = LayoutSpec(),
     val biomes: List<BiomeSpec> = listOf(BiomeSpec(levelIndex = 0, name = "Hall of Echoes"))
@@ -97,8 +109,44 @@ data class ResolvedThemeTokens(
     val activeRowBg: Color,
     val tabActiveBg: Color,
     val buttonFill: Color,
-    val buttonBorder: Color
-)
+    val buttonBorder: Color,
+    val bronzeTrim: Color,
+    val cobbleMortar: Color,
+    val runeSol: Color,
+    val runeVel: Color,
+    val runeKai: Color,
+    val runeOrn: Color,
+    val runeVex: Color,
+    val runeAex: Color,
+    val gemRuby: Color,
+    val gemEmerald: Color,
+    val gemSapphire: Color,
+    val gemTopaz: Color
+) {
+    fun runeElementColor(rune: String, index: Int = 0): Color = when (rune.uppercase()) {
+        "SOL", "LO", "FUL", "IR", "VEN" -> runeSol
+        "VEL", "UM", "YA", "EW", "KATH" -> runeVel
+        "KAI", "ON", "VI", "NETA", "RA" -> runeKai
+        "ORN", "EE", "OH", "BRO", "DAIN" -> runeOrn
+        "VEX", "PAL", "DES", "GOR", "SAR" -> runeVex
+        "AEX", "MON", "ZO", "ROS", "KU" -> runeAex
+        else -> when (index % 6) {
+            0 -> runeSol
+            1 -> runeVel
+            2 -> runeKai
+            3 -> runeOrn
+            4 -> runeVex
+            else -> runeAex
+        }
+    }
+
+    fun championGemColor(slotIndex: Int): Color = when (slotIndex % 4) {
+        0 -> gemRuby
+        1 -> gemEmerald
+        2 -> gemSapphire
+        else -> gemTopaz
+    }
+}
 
 @Immutable
 data class ResolvedBiome(
@@ -138,7 +186,7 @@ data class ResolvedUiBlueprint(
 object UiBlueprintLoader {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun parseHexColor(hex: String, fallback: Color = Color(0xFF171B24)): Color =
+    fun parseHexColor(hex: String, fallback: Color = Color(0xFF161413)): Color =
         runCatching {
             val clean = hex.trim().removePrefix("#")
             val argb = when (clean.length) {
@@ -172,7 +220,19 @@ object UiBlueprintLoader {
             activeRowBg = parseHexColor(t.activeRowBg),
             tabActiveBg = parseHexColor(t.tabActiveBg),
             buttonFill = parseHexColor(t.buttonFill),
-            buttonBorder = parseHexColor(t.buttonBorder)
+            buttonBorder = parseHexColor(t.buttonBorder),
+            bronzeTrim = parseHexColor(t.bronzeTrim),
+            cobbleMortar = parseHexColor(t.cobbleMortar),
+            runeSol = parseHexColor(t.runeSol),
+            runeVel = parseHexColor(t.runeVel),
+            runeKai = parseHexColor(t.runeKai),
+            runeOrn = parseHexColor(t.runeOrn),
+            runeVex = parseHexColor(t.runeVex),
+            runeAex = parseHexColor(t.runeAex),
+            gemRuby = parseHexColor(t.gemRuby),
+            gemEmerald = parseHexColor(t.gemEmerald),
+            gemSapphire = parseHexColor(t.gemSapphire),
+            gemTopaz = parseHexColor(t.gemTopaz)
         )
         val resolvedBiomes = spec.biomes.ifEmpty {
             listOf(BiomeSpec(levelIndex = 0, name = "Hall of Echoes"))

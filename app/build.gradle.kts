@@ -13,8 +13,8 @@ android {
         applicationId = "com.hallofechoes.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.3.3"
+        versionCode = 19
+        versionName = "1.3.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

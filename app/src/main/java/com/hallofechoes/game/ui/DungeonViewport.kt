@@ -24,7 +24,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -133,50 +139,67 @@ fun DungeonViewport(
             val baseLight = (0.30f + state.effectiveLightLevel() * 0.115f + flicker).coerceIn(0.20f, 1.0f)
             val lightFactor = if (state.isSleeping) baseLight * 0.30f else baseLight
             val biomeWallAsset = artBank.biomeWall(biome.style)
+            val flagstoneBmp = artBank.uiSprite("floor_flagstone")
+            val sconceBmp = artBank.uiSprite("torch_sconce")
+            val flameBmp = artBank.uiSprite("torch_flame")
 
-            // 1. Biome Ceiling & Floor Perspective Gradients
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        lerp(biome.fogTint, biome.ceilingNear, lightFactor),
-                        biome.ceilingFar
-                    ),
-                    startY = 0f,
-                    endY = h * 0.52f
-                ),
-                topLeft = Offset.Zero,
-                size = Size(w, h * 0.52f)
-            )
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        biome.floorFar,
-                        lerp(biome.fogTint, biome.floorNear, lightFactor)
-                    ),
-                    startY = h * 0.48f,
-                    endY = h
-                ),
-                topLeft = Offset(0f, h * 0.48f),
-                size = Size(w, h * 0.52f)
-            )
+            // Underground dungeon corridor vanishing throat (lower ceiling, deeper stone floor)
+            val vx1 = w * 0.365f
+            val vy1 = h * 0.315f
+            val vx2 = w * 0.635f
+            val vy2 = h * 0.585f
 
-            // 2. Perspective Stone Flagstone & Biome Floor Reflections
-            val mortarLine = biome.mortar.copy(alpha = 0.72f)
-            for (i in 1..4) {
-                val frac = i / 4.5f
-                val fy = h * (0.50f + frac * frac * 0.50f)
-                drawLine(mortarLine, Offset(0f, fy), Offset(w, fy), strokeWidth = 1.6f)
-                if (biome.style == BiomeStyle.AQUEDUCT) {
-                    val shimmerShift = sin(tickPhase + i * 1.1f) * w * 0.04f
-                    drawRect(
-                        color = biome.waterReflect.copy(alpha = 0.16f * lightFactor),
-                        topLeft = Offset(w * 0.18f + shimmerShift, fy - 3f),
-                        size = Size(w * 0.64f, 4f)
-                    )
-                }
-            }
-            for (lane in listOf(0.08f, 0.30f, 0.70f, 0.92f)) {
-                drawLine(mortarLine, Offset(w * 0.5f, h * 0.5f), Offset(w * lane, h), strokeWidth = 1.5f)
+            // 1. Projective Perspective Ceiling & Dungeon Master Flagstone Floor
+            drawRect(color = biome.ceilingFar, topLeft = Offset.Zero, size = Size(w, h))
+            if (flagstoneBmp != null) {
+                drawPerspectiveQuad(
+                    bitmap = flagstoneBmp,
+                    dstQuad = floatArrayOf(0f, 0f, w, 0f, vx2, vy1, vx1, vy1),
+                    shade = (lightFactor * 0.44f).coerceIn(0.10f, 0.55f)
+                )
+                drawPerspectiveQuad(
+                    bitmap = flagstoneBmp,
+                    dstQuad = floatArrayOf(vx1, vy2, vx2, vy2, w, h, 0f, h),
+                    shade = (lightFactor * 0.88f).coerceIn(0.18f, 0.98f)
+                )
+                // Soft vertical depth shadows across ceiling & floor
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, biome.ceilingFar.copy(alpha = 0.88f)),
+                        startY = 0f,
+                        endY = vy1 + h * 0.06f
+                    ),
+                    topLeft = Offset.Zero,
+                    size = Size(w, vy1 + h * 0.06f)
+                )
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(biome.floorFar.copy(alpha = 0.90f), Color.Transparent),
+                        startY = vy2 - h * 0.04f,
+                        endY = h * 0.86f
+                    ),
+                    topLeft = Offset(0f, vy2 - h * 0.04f),
+                    size = Size(w, h - (vy2 - h * 0.04f))
+                )
+            } else {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(lerp(biome.fogTint, biome.ceilingNear, lightFactor), biome.ceilingFar),
+                        startY = 0f,
+                        endY = h * 0.52f
+                    ),
+                    topLeft = Offset.Zero,
+                    size = Size(w, h * 0.52f)
+                )
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(biome.floorFar, lerp(biome.fogTint, biome.floorNear, lightFactor)),
+                        startY = h * 0.48f,
+                        endY = h
+                    ),
+                    topLeft = Offset(0f, h * 0.48f),
+                    size = Size(w, h * 0.52f)
+                )
             }
 
             val level = state.currentLevel
@@ -219,6 +242,37 @@ fun DungeonViewport(
                         shade = shade * 0.88f,
                         isLeft = false
                     )
+                }
+
+                // Realistic Wall Torch Sconces + Flickering Volumetric Flames at depth 1 & 2
+                if (depth in 1..2 && state.effectiveLightLevel() > 0 && !state.isSleeping && sconceBmp != null && flameBmp != null) {
+                    val torchScale = if (depth == 1) 1.0f else 0.52f
+                    val wallMidY = (nextInsetY + insetY) * 0.5f + ((h - nextInsetY) + (h - insetY)) * 0.16f
+                    val flamePulse = 1f + sin(tickPhase * 3.5f + depth * 1.7f) * 0.08f
+                    if (leftTile.type == TileType.WALL) {
+                        val tx = (nextInsetX + insetX) * 0.52f
+                        drawWallTorch(
+                            sconce = sconceBmp,
+                            flame = flameBmp,
+                            center = Offset(tx, wallMidY),
+                            scale = torchScale,
+                            flamePulse = flamePulse,
+                            torchGlow = biome.torchGlow,
+                            isLeft = true
+                        )
+                    }
+                    if (rightTile.type == TileType.WALL) {
+                        val tx = w - (nextInsetX + insetX) * 0.52f
+                        drawWallTorch(
+                            sconce = sconceBmp,
+                            flame = flameBmp,
+                            center = Offset(tx, wallMidY),
+                            scale = torchScale,
+                            flamePulse = flamePulse,
+                            torchGlow = biome.torchGlow,
+                            isLeft = false
+                        )
+                    }
                 }
 
                 val mirrorHere = level.mirrors.firstOrNull { it.x == cx && it.y == cy }
@@ -344,6 +398,21 @@ fun DungeonViewport(
                 }
             }
 
+            // 5b. Smoothly Feathered Distance Abyssal Shadow (eliminates harsh far black square edges)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        biome.ceilingFar.copy(alpha = 0.86f),
+                        biome.ceilingFar.copy(alpha = 0.48f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.5f, (vy1 + vy2) * 0.5f),
+                    radius = w * 0.34f
+                ),
+                radius = w * 0.34f,
+                center = Offset(w * 0.5f, (vy1 + vy2) * 0.5f)
+            )
+
             // 6. Warm/Biome Radial Torchlight Falloff & Corner Vignette
             if (state.effectiveLightLevel() > 0 && !state.isSleeping) {
                 drawRect(
@@ -427,36 +496,36 @@ private fun DrawScope.drawBeveledSideWall(
         close()
     }
     if (wallTexture != null) {
-        val minX = minOf(outerX, innerX).roundToInt()
-        val maxX = maxOf(outerX, innerX).roundToInt()
-        val minY = minOf(outerTop, innerTop).roundToInt()
-        val maxY = maxOf(outerBot, innerBot).roundToInt()
-        val dstW = (maxX - minX).coerceAtLeast(1)
-        val dstH = (maxY - minY).coerceAtLeast(1)
+        val dstQuad = if (isLeft) {
+            floatArrayOf(outerX, outerTop, innerX, innerTop, innerX, innerBot, outerX, outerBot)
+        } else {
+            floatArrayOf(innerX, innerTop, outerX, outerTop, outerX, outerBot, innerX, innerBot)
+        }
+        val minX = minOf(outerX, innerX)
+        val maxX = maxOf(outerX, innerX)
+        val minY = minOf(outerTop, innerTop)
+        val maxY = maxOf(outerBot, innerBot)
         clipPath(path) {
-            drawImage(
-                image = wallTexture,
-                dstOffset = IntOffset(minX, minY),
-                dstSize = IntSize(dstW, dstH),
-                colorFilter = shadeTintFilter(shade * 0.92f),
-                filterQuality = FilterQuality.Medium
+            drawPerspectiveQuad(
+                bitmap = wallTexture,
+                dstQuad = dstQuad,
+                shade = (shade * 0.94f).coerceIn(0.14f, 0.98f)
             )
-            // Subtle perspective depth gradient across side wall
             drawRect(
                 brush = Brush.horizontalGradient(
                     colors = if (isLeft) {
-                        listOf(Color.Transparent, biome.fogTint.copy(alpha = 0.52f))
+                        listOf(Color.Transparent, biome.fogTint.copy(alpha = 0.58f))
                     } else {
-                        listOf(biome.fogTint.copy(alpha = 0.52f), Color.Transparent)
+                        listOf(biome.fogTint.copy(alpha = 0.58f), Color.Transparent)
                     },
-                    startX = minX.toFloat(),
-                    endX = maxX.toFloat()
+                    startX = minX,
+                    endX = maxX
                 ),
-                topLeft = Offset(minX.toFloat(), minY.toFloat()),
-                size = Size(dstW.toFloat(), dstH.toFloat())
+                topLeft = Offset(minX, minY),
+                size = Size((maxX - minX).coerceAtLeast(1f), (maxY - minY).coerceAtLeast(1f))
             )
         }
-        drawPath(path, color = biome.mortar.copy(alpha = 0.85f), style = Stroke(width = 1.6f))
+        drawPath(path, color = biome.mortar.copy(alpha = 0.65f), style = Stroke(width = 1.2f))
         return
     }
 
@@ -950,4 +1019,61 @@ private fun DrawScope.drawMonsterSprite(
     val barTop = (topY - 12f).coerceAtLeast(4f)
     drawRoundRect(tokens.screenBg.copy(alpha = 0.85f), Offset(barLeft, barTop), Size(barW, 7f), CornerRadius(3f, 3f))
     drawRoundRect(tokens.danger, Offset(barLeft + 1f, barTop + 1f), Size((barW - 2f) * hpFrac, 5f), CornerRadius(2f, 2f))
+}
+
+private fun DrawScope.drawPerspectiveQuad(
+    bitmap: ImageBitmap,
+    dstQuad: FloatArray,
+    shade: Float
+) {
+    val androidBmp = bitmap.asAndroidBitmap()
+    val bw = androidBmp.width.toFloat()
+    val bh = androidBmp.height.toFloat()
+    val srcQuad = floatArrayOf(0f, 0f, bw, 0f, bw, bh, 0f, bh)
+    val matrix = Matrix()
+    if (!matrix.setPolyToPoly(srcQuad, 0, dstQuad, 0, 4)) return
+    val c = (shade.coerceIn(0.10f, 1.0f) * 255f).roundToInt().coerceIn(20, 255)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = PorterDuffColorFilter(android.graphics.Color.rgb(c, c, c), PorterDuff.Mode.MULTIPLY)
+    }
+    drawContext.canvas.nativeCanvas.drawBitmap(androidBmp, matrix, paint)
+}
+
+private fun DrawScope.drawWallTorch(
+    sconce: ImageBitmap,
+    flame: ImageBitmap,
+    center: Offset,
+    scale: Float,
+    flamePulse: Float,
+    torchGlow: Color,
+    isLeft: Boolean
+) {
+    val scW = (46f * scale).roundToInt().coerceAtLeast(12)
+    val scH = (scW * (sconce.height.toFloat() / sconce.width.coerceAtLeast(1))).roundToInt().coerceAtLeast(18)
+    // Warm inverse-square torchlight halo on surrounding masonry
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(torchGlow.copy(alpha = 0.34f * scale), Color.Transparent),
+            center = Offset(center.x, center.y - scH * 0.25f),
+            radius = 96f * scale
+        ),
+        radius = 96f * scale,
+        center = Offset(center.x, center.y - scH * 0.25f)
+    )
+    drawImage(
+        image = sconce,
+        dstOffset = IntOffset((center.x - scW * 0.5f).roundToInt(), (center.y - scH * 0.25f).roundToInt()),
+        dstSize = IntSize(scW, scH),
+        filterQuality = FilterQuality.Medium
+    )
+    val flW = (62f * scale * flamePulse).roundToInt().coerceAtLeast(16)
+    val flH = (78f * scale * flamePulse).roundToInt().coerceAtLeast(20)
+    val shiftX = if (isLeft) 5f * scale else -5f * scale
+    drawImage(
+        image = flame,
+        dstOffset = IntOffset((center.x - flW * 0.5f + shiftX).roundToInt(), (center.y - flH * 0.84f).roundToInt()),
+        dstSize = IntSize(flW, flH),
+        blendMode = BlendMode.Screen,
+        filterQuality = FilterQuality.Medium
+    )
 }

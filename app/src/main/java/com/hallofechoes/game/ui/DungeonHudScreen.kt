@@ -1,27 +1,53 @@
 package com.hallofechoes.game.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.*
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hallofechoes.game.engine.Champion
 import com.hallofechoes.game.engine.ChampionMirror
 import com.hallofechoes.game.engine.GameEngine
 import com.hallofechoes.game.engine.RuneMagic
 import com.hallofechoes.game.engine.SoundEvent
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {}) {
@@ -29,7 +55,6 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     val art = LocalArtBank.current
     val tokens = bp.tokens
     val touchH = bp.layout.minTouchTargetDp.dp
-    val gap = bp.layout.minControlGapDp.dp
 
     val state by viewModel.state.collectAsState()
     val isMuted by viewModel.isMuted.collectAsState()
@@ -37,6 +62,8 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     val haptics = LocalHapticFeedback.current
     val nextRow = RuneMagic.nextRowFor(state.queuedRunes)
 
+    var showSettings by remember { mutableStateOf(false) }
+    var showFormationDrawer by remember { mutableStateOf(false) }
     var showCheatMenu by remember { mutableStateOf(false) }
     var showSpellbook by remember { mutableStateOf(false) }
     var showAutomap by remember { mutableStateOf(false) }
@@ -51,6 +78,36 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
         activeChamp?.let { GameEngine.availableActions(it) } ?: emptyList()
     }
 
+    // Gentle continuous Gothic idle animation for animated weapon, casting orb, bag, tome & gear icons
+    val infiniteTransition = rememberInfiniteTransition(label = "gothic_hud_anim")
+    val idleFloat by infiniteTransition.animateFloat(
+        initialValue = -1.5f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "idle_float"
+    )
+    val orbPulse by infiniteTransition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "orb_pulse"
+    )
+    val gearAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 28000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "gear_spin"
+    )
+
     LaunchedEffect(state.soundSeq) {
         if (state.soundSeq > 0L) {
             when (state.lastSoundEvent) {
@@ -61,6 +118,20 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 else -> Unit
             }
         }
+    }
+
+    if (showSettings) {
+        SettingsDialog(
+            isMuted = isMuted,
+            isSleeping = state.isSleeping,
+            activeCheatCount = state.cheats.activeCount,
+            onOpenAutomap = { showAutomap = true },
+            onToggleMute = { viewModel.toggleMute() },
+            onToggleSleep = { viewModel.toggleSleep() },
+            onOpenSaves = { showSaveSlots = true },
+            onOpenCheatMenu = { showCheatMenu = true },
+            onDismiss = { showSettings = false }
+        )
     }
 
     if (showCheatMenu) {
@@ -122,25 +193,29 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${mChamp.title} — HP ${mChamp.maxHp} • STA ${mChamp.maxStamina} • MP ${mChamp.maxMana}", color = tokens.textPrimary, fontSize = 13.sp)
-                    Text("Resurrect keeps their starting skills. Reincarnate resets skills to 0 in exchange for +10 HP, +8 STA, and +4 to all attributes.", color = tokens.textMuted, fontSize = 12.sp)
+                    Text(
+                        "${mChamp.title} — HP ${mChamp.maxHp} • STA ${mChamp.maxStamina} • MP ${mChamp.maxMana}",
+                        color = tokens.textPrimary,
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        "Resurrect keeps their starting skills. Reincarnate resets skills to 0 in exchange for +10 HP, +8 STA, and +4 to all attributes.",
+                        color = tokens.textMuted,
+                        fontSize = 12.sp
+                    )
                 }
             },
             confirmButton = {
                 Button(onClick = {
                     viewModel.recruitMirrorChampion(mirror.id, reincarnate = false)
                     pendingMirror = null
-                }) {
-                    Text("Resurrect")
-                }
+                }) { Text("Resurrect") }
             },
             dismissButton = {
                 OutlinedButton(onClick = {
                     viewModel.recruitMirrorChampion(mirror.id, reincarnate = true)
                     pendingMirror = null
-                }) {
-                    Text("Reincarnate")
-                }
+                }) { Text("Reincarnate") }
             }
         )
     }
@@ -174,15 +249,11 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 )
             },
             confirmButton = {
-                Button(onClick = { viewModel.startNewExpedition() }) {
-                    Text("New Expedition")
-                }
+                Button(onClick = { viewModel.startNewExpedition() }) { Text("New Expedition") }
             },
             dismissButton = {
                 if (saveSlots.any { it.exists }) {
-                    OutlinedButton(onClick = { showSaveSlots = true }) {
-                        Text("Load Save")
-                    }
+                    OutlinedButton(onClick = { showSaveSlots = true }) { Text("Load Save") }
                 }
             }
         )
@@ -191,306 +262,1149 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     val mirrorAhead = GameEngine.facingMirror(state)
     val fountainAhead = GameEngine.facingFountain(state)
     val feetLoot = GameEngine.floorItemsAtParty(state)
+    val cobbleBmp = art.uiSprite("cobble_tile")
+    val runeStoneBmp = art.uiSprite("runestone_tile")
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(tokens.shellBg)
-            .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(gap)
     ) {
-        // 1. Selectable Party Strip (clean >= 56dp tap targets, zero cramped mini-buttons)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(gap)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            state.champions.forEachIndexed { idx, champ ->
-                val isSelected = idx == activeIdx
-                val hpFrac = (champ.hp.toFloat() / champ.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
-                val mpFrac = (champ.mana.toFloat() / champ.maxMana.coerceAtLeast(1)).coerceIn(0f, 1f)
-                Card(
-                    onClick = { viewModel.selectCaster(idx) },
+            // 1. TOP GOTHIC BAR: Brass Settings Gear | Color-Gem Gothic Character Frames | 2x2 Gem Formation Widget
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Top-left Brass Settings Gear Cobblestone Button
+                CobbleTileSurface(
+                    cobble = cobbleBmp,
+                    borderColor = if (showSettings) tokens.accentPrimary else tokens.bronzeTrim,
+                    modifier = Modifier
+                        .width(48.dp)
+                        .fillMaxHeight(),
+                    onClick = { showSettings = true }
+                ) {
+                    val gearBmp = art.uiSprite("icon_gear")
+                    if (gearBmp != null) {
+                        Image(
+                            bitmap = gearBmp,
+                            contentDescription = "Settings",
+                            modifier = Modifier
+                                .size(30.dp)
+                                .graphicsLayer { rotationZ = gearAngle * 0.15f }
+                        )
+                    } else {
+                        Text("⚙", color = tokens.accentPrimary, fontSize = 18.sp)
+                    }
+                }
+
+                // Center Gothic Character Mini-Frames with Faceted Colored Gems
+                Row(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 56.dp),
-                    border = BorderStroke(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) tokens.accentPrimary else tokens.borderColor
-                    ),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected) tokens.activeRowBg else tokens.surfaceBg
-                    )
+                        .fillMaxHeight(),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        val portraitBmp = art.portrait(champ.name)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            if (portraitBmp != null) {
-                                Image(
-                                    bitmap = portraitBmp,
-                                    contentDescription = champ.name,
-                                    contentScale = ContentScale.Fit,
-                                    colorFilter = if (champ.isAlive) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
-                                    modifier = Modifier.size(26.dp)
-                                )
-                            }
-                            Text(
-                                text = champ.name,
-                                color = if (champ.isAlive) tokens.textPrimary else tokens.danger,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
-                                maxLines = 1
-                            )
-                        }
-                        Box(
+                    state.champions.forEachIndexed { idx, champ ->
+                        GothicMiniChampionFrame(
+                            champion = champ,
+                            slotIndex = idx,
+                            isSelected = idx == activeIdx,
+                            cobble = cobbleBmp,
+                            gem = art.championGem(idx),
+                            portrait = art.portrait(champ.name),
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(5.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(tokens.screenBg)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth(hpFrac)
-                                    .background(tokens.danger)
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(tokens.screenBg)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth(mpFrac)
-                                    .background(tokens.manaAccent)
-                            )
-                        }
-                        Text(
-                            text = "${champ.hp}/${champ.maxHp} · ${champ.mana}MP",
-                            color = tokens.textMuted,
-                            fontSize = 9.sp,
-                            maxLines = 1
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            onClick = { viewModel.selectCaster(idx) }
                         )
                     }
                 }
-            }
-        }
 
-        // 2. Proportional First-Person 2.5D Viewport (34-40% screen allocation, zero clipping)
-        DungeonViewport(
-            state = state,
-            onInteract = { viewModel.interact() },
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 172.dp)
-        )
-
-        // 3. Single Prioritized Contextual Banner (48dp target, never crowds layout)
-        when {
-            mirrorAhead != null -> Button(
-                onClick = { pendingMirror = mirrorAhead },
-                modifier = Modifier.fillMaxWidth().height(touchH)
-            ) {
-                Text("Awaken Echo: ${mirrorAhead.champion.name} (${mirrorAhead.champion.title})", maxLines = 1)
-            }
-            fountainAhead -> FilledTonalButton(
-                onClick = { viewModel.interact() },
-                modifier = Modifier.fillMaxWidth().height(touchH)
-            ) {
-                Text("Drink from Crystal Fountain", maxLines = 1)
-            }
-            feetLoot.isNotEmpty() -> {
-                val firstLoot = feetLoot.first().item
-                val extra = if (feetLoot.size > 1) " (+${feetLoot.size - 1})" else ""
-                FilledTonalButton(
-                    onClick = { viewModel.pickupFloorItem() },
-                    modifier = Modifier.fillMaxWidth().height(touchH)
+                // Top-right Classic 2x2 Dungeon Master Gem Formation Display
+                CobbleTileSurface(
+                    cobble = cobbleBmp,
+                    borderColor = if (showFormationDrawer) tokens.accentPrimary else tokens.bronzeTrim,
+                    modifier = Modifier
+                        .width(54.dp)
+                        .fillMaxHeight(),
+                    onClick = { showFormationDrawer = !showFormationDrawer }
                 ) {
-                    Text("Take: ${firstLoot.name}$extra", maxLines = 1)
-                }
-            }
-            state.currentLevelIndex == 0 && state.champions.size < GameEngine.MAX_PARTY_SIZE -> FilledTonalButton(
-                onClick = { showHallOfChampions = true },
-                modifier = Modifier.fillMaxWidth().height(touchH)
-            ) {
-                Text("Hall of Champions (24) — Recruit Party (${state.champions.size}/4)", maxLines = 1)
-            }
-            state.hasWon -> Card(
-                colors = CardDefaults.cardColors(containerColor = tokens.elevatedSurfaceBg),
-                border = BorderStroke(1.dp, tokens.accentPrimary),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    "VICTORY — Crown of Echoes Claimed!",
-                    color = tokens.accentPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(8.dp)
-                )
-            }
-        }
-
-        // 4. Compact Event Log + Active Buff Badges
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = state.messageLog.lastOrNull().orEmpty(),
-                color = tokens.textPrimary,
-                fontSize = 12.sp,
-                maxLines = 1,
-                modifier = Modifier.weight(1f)
-            )
-            if (state.partyShieldTicks > 0 || state.trueSightTicks > 0) {
-                val badges = buildList {
-                    if (state.partyShieldTicks > 0) add("Ward +${state.partyShieldBonus}")
-                    if (state.trueSightTicks > 0) add("Sight")
-                }.joinToString(" · ")
-                Text(
-                    text = badges,
-                    color = tokens.accentSecondary,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.sp
-                )
-            }
-        }
-
-        // 5. Weapon-Bound 3-Action Combat Palette (classic DM contextual weapon actions, 48dp height)
-        if (weaponActions.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(gap)
-            ) {
-                weaponActions.forEach { action ->
-                    Button(
-                        onClick = { viewModel.performCombatAction(activeIdx, action) },
-                        enabled = activeChamp != null && activeChamp.isAlive && (state.cheats.rapidAttack || activeChamp.actionCooldownTicks == 0),
-                        contentPadding = PaddingValues(horizontal = 6.dp),
-                        modifier = Modifier.weight(1f).height(touchH)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.padding(3.dp)
                     ) {
-                        Text(action.label, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        // Tiny upward marching-direction chevron
+                        Canvas(modifier = Modifier.size(10.dp, 5.dp)) {
+                            val p = Path().apply {
+                                moveTo(size.width * 0.5f, 0f)
+                                lineTo(size.width, size.height)
+                                lineTo(0f, size.height)
+                                close()
+                            }
+                            drawPath(p, color = tokens.accentPrimary)
+                        }
+                        // 2x2 Gem Grid matching each champion's faceted gem
+                        for (row in 0..1) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                for (col in 0..1) {
+                                    val slotIdx = row * 2 + col
+                                    val hasChamp = slotIdx < state.champions.size
+                                    val gemBmp = if (hasChamp) art.championGem(slotIdx) else null
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.size(18.dp)
+                                    ) {
+                                        if (gemBmp != null) {
+                                            Image(
+                                                bitmap = gemBmp,
+                                                contentDescription = state.champions[slotIdx].name,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(12.dp)
+                                                    .clip(RoundedCornerShape(3.dp))
+                                                    .background(tokens.cobbleMortar.copy(alpha = 0.7f))
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        // 6. Primary Champion Gear & Spell Casting Row (3 controls, 48dp height)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(gap)
-        ) {
-            OutlinedButton(
-                onClick = { inspectedChampIndex = activeIdx },
-                enabled = activeChamp != null,
-                contentPadding = PaddingValues(horizontal = 6.dp),
-                modifier = Modifier.weight(1f).height(touchH)
-            ) {
-                Text("Bag", fontSize = 12.sp, maxLines = 1)
-            }
-            Button(
-                onClick = { viewModel.castSpell() },
-                enabled = state.queuedRunes.size >= 2,
-                contentPadding = PaddingValues(horizontal = 6.dp),
-                modifier = Modifier.weight(1.5f).height(touchH)
-            ) {
-                val label = state.queuedRunes.joinToString(" ").ifEmpty { "Cast" }
-                Text(label, fontSize = 11.sp, maxLines = 1)
-            }
-            OutlinedButton(
-                onClick = {
-                    if (state.queuedRunes.isNotEmpty()) viewModel.clearRunes() else showSpellbook = true
-                },
-                contentPadding = PaddingValues(horizontal = 6.dp),
-                modifier = Modifier.weight(1f).height(touchH)
-            ) {
-                Text(if (state.queuedRunes.isNotEmpty()) "Clear" else "Tome", fontSize = 12.sp, maxLines = 1)
-            }
-        }
+            // 2. ENLARGED 3D DUNGEON HALL VIEWPORT (occupies maximum vertical real estate)
+            DungeonViewport(
+                state = state,
+                onInteract = { viewModel.interact() },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .heightIn(min = 210.dp)
+            )
 
-        // 7. Ergonomic 2x3 Rune Grid (max 3 per row, 48dp targets)
-        val runes = nextRow?.runes ?: emptyList()
-        if (runes.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                runes.chunked(3).forEach { rowRunes ->
+            // 3. Single Prioritized Contextual Banner (only shown when facing interactive feature or loot)
+            when {
+                mirrorAhead != null -> Button(
+                    onClick = { pendingMirror = mirrorAhead },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(touchH)
+                ) {
+                    Text(
+                        "Awaken Echo: ${mirrorAhead.champion.name} (${mirrorAhead.champion.title})",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                fountainAhead -> FilledTonalButton(
+                    onClick = { viewModel.interact() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(touchH)
+                ) { Text("Drink from Crystal Fountain", maxLines = 1) }
+                feetLoot.isNotEmpty() -> {
+                    val firstLoot = feetLoot.first().item
+                    val extra = if (feetLoot.size > 1) " (+${feetLoot.size - 1})" else ""
+                    FilledTonalButton(
+                        onClick = { viewModel.pickupFloorItem() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(touchH)
+                    ) { Text("Take: ${firstLoot.name}$extra", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+                state.currentLevelIndex == 0 && state.champions.size < GameEngine.MAX_PARTY_SIZE -> FilledTonalButton(
+                    onClick = { showHallOfChampions = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(touchH)
+                ) { Text("Hall of Champions (24) — Recruit Party (${state.champions.size}/4)", maxLines = 1) }
+                state.hasWon -> Card(
+                    colors = CardDefaults.cardColors(containerColor = tokens.elevatedSurfaceBg),
+                    border = BorderStroke(1.dp, tokens.accentPrimary),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "VICTORY — Crown of Echoes Claimed!",
+                        color = tokens.accentPrimary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(8.dp)
+                    )
+                }
+            }
+
+            // 4. Compact Log Line
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(tokens.surfaceBg)
+                    .border(1.dp, tokens.borderColor.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = state.messageLog.lastOrNull().orEmpty(),
+                    color = tokens.textPrimary,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (state.partyShieldTicks > 0 || state.trueSightTicks > 0) {
+                    val badges = buildList {
+                        if (state.partyShieldTicks > 0) add("Ward +${state.partyShieldBonus}")
+                        if (state.trueSightTicks > 0) add("Sight")
+                    }.joinToString(" · ")
+                    Text(
+                        text = badges,
+                        color = tokens.accentSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 10.sp
+                    )
+                }
+            }
+
+            // 5. COMPACT ANCIENT COBBLESTONE CONTROL DECK
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(tokens.cobbleMortar)
+                    .border(1.dp, tokens.borderColor.copy(alpha = 0.6f), RoundedCornerShape(9.dp))
+                    .padding(6.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                // Row A: 3 Animated Weapon Attack Cobblestone Tiles (dynamically matches active champion's held weapon!)
+                val weaponBmp = art.weaponIconFor(activeChamp?.rightHand)
+                if (weaponActions.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(gap)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        rowRunes.forEach { rune ->
-                            FilledTonalButton(
-                                onClick = { viewModel.tapRune(rune) },
-                                contentPadding = PaddingValues(horizontal = 4.dp),
-                                modifier = Modifier.weight(1f).height(touchH)
-                            ) {
-                                Text(rune, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        weaponActions.forEachIndexed { i, action ->
+                            val enabled = activeChamp?.isAlive == true &&
+                                (state.cheats.rapidAttack || activeChamp.actionCooldownTicks == 0)
+                            val tilt = when (i) {
+                                0 -> -12f + idleFloat * 1.4f
+                                1 -> 10f - idleFloat * 1.4f
+                                else -> -24f + idleFloat
                             }
+                            CobbleTileSurface(
+                                cobble = cobbleBmp,
+                                borderColor = tokens.bronzeTrim.copy(alpha = if (enabled) 0.7f else 0.3f),
+                                enabled = enabled,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(58.dp),
+                                onClick = { viewModel.performCombatAction(activeIdx, action) }
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(vertical = 3.dp, horizontal = 4.dp)
+                                ) {
+                                    if (weaponBmp != null) {
+                                        Image(
+                                            bitmap = weaponBmp,
+                                            contentDescription = action.label,
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .graphicsLayer {
+                                                    rotationZ = tilt
+                                                    translationY = idleFloat * 0.6f
+                                                }
+                                        )
+                                    }
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(tokens.shellBg.copy(alpha = 0.82f))
+                                            .padding(vertical = 1.dp)
+                                    ) {
+                                        Text(
+                                            text = action.label.uppercase(),
+                                            color = tokens.accentPrimary,
+                                            fontFamily = FontFamily.Serif,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Row B: 3 Animated Asset Cobblestone Tiles (BAG, CAST, TOME/CLEAR)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    val bagBmp = art.uiSprite("icon_bag")
+                    val castBmp = art.uiSprite("icon_cast")
+                    val tomeBmp = art.uiSprite("icon_tome")
+                    val castReady = state.queuedRunes.size >= 2
+                    val castLabel = state.queuedRunes.joinToString(" ").ifEmpty { "CAST" }
+
+                    GothicAssetCobbleTile(
+                        label = "BAG",
+                        icon = bagBmp,
+                        cobble = cobbleBmp,
+                        enabled = activeChamp != null,
+                        highlight = false,
+                        scaleAnim = 1f,
+                        floatOffset = idleFloat * 0.5f,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp),
+                        onClick = { inspectedChampIndex = activeIdx }
+                    )
+                    GothicAssetCobbleTile(
+                        label = castLabel,
+                        icon = castBmp,
+                        cobble = cobbleBmp,
+                        enabled = castReady,
+                        highlight = castReady,
+                        scaleAnim = if (castReady) orbPulse else 1f,
+                        floatOffset = 0f,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp),
+                        onClick = { viewModel.castSpell() }
+                    )
+                    GothicAssetCobbleTile(
+                        label = if (state.queuedRunes.isNotEmpty()) "CLEAR" else "TOME",
+                        icon = tomeBmp,
+                        cobble = cobbleBmp,
+                        enabled = true,
+                        highlight = false,
+                        scaleAnim = 1f,
+                        floatOffset = -idleFloat * 0.5f,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp),
+                        onClick = {
+                            if (state.queuedRunes.isNotEmpty()) viewModel.clearRunes() else showSpellbook = true
+                        }
+                    )
+                }
+
+                // Row C: All 6 Smaller Borderless Rune Stones in ONE Horizontal Line (Elemental Illumination!)
+                val runes = nextRow?.runes ?: emptyList()
+                if (runes.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        runes.take(6).forEachIndexed { rIdx, rune ->
+                            val elemColor = tokens.runeElementColor(rune, rIdx)
+                            BorderlessRuneStoneTile(
+                                runeName = rune,
+                                runeIndex = rIdx,
+                                elementColor = elemColor,
+                                runeStone = runeStoneBmp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                onClick = { viewModel.tapRune(rune) }
+                            )
+                        }
+                    }
+                }
+
+                // Row D: Compact Centered 3x2 Cobblestone Arrow Pad (Arrows Only — No Words!)
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .width(214.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(tokens.surfaceBg.copy(alpha = 0.7f))
+                            .border(1.dp, tokens.borderColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .padding(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            CobbleArrowTile("TURN_L", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(48.dp)) { viewModel.turnLeft() }
+                            CobbleArrowTile("UP", cobbleBmp, tokens.accentPrimary, Modifier.weight(1f).height(48.dp)) { viewModel.moveForward() }
+                            CobbleArrowTile("TURN_R", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(48.dp)) { viewModel.turnRight() }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            CobbleArrowTile("LEFT", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(48.dp)) { viewModel.strafeLeft() }
+                            CobbleArrowTile("DOWN", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(48.dp)) { viewModel.moveBackward() }
+                            CobbleArrowTile("RIGHT", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(48.dp)) { viewModel.strafeRight() }
                         }
                     }
                 }
             }
         }
 
-        // 8. Utility Row (5 controls max, 48dp height)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(gap)
+        // 6. RIGHT-SIDE SLIDE-OUT GOTHIC PARTY & FORMATION DRAWER (opened by tapping the 2x2 Gem Formation Widget)
+        AnimatedVisibility(
+            visible = showFormationDrawer,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(180)),
+            modifier = Modifier.matchParentSize()
         ) {
-            OutlinedButton(
-                onClick = { showAutomap = true },
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                modifier = Modifier.weight(1f).height(touchH)
-            ) { Text("Map", fontSize = 11.sp, maxLines = 1) }
-            OutlinedButton(
-                onClick = { viewModel.toggleMute() },
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                modifier = Modifier.weight(1f).height(touchH)
-            ) { Text(if (isMuted) "Muted" else "SFX", fontSize = 11.sp, maxLines = 1) }
-            OutlinedButton(
-                onClick = { viewModel.toggleSleep() },
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                modifier = Modifier.weight(1f).height(touchH)
-            ) { Text(if (state.isSleeping) "Wake" else "Camp", fontSize = 11.sp, maxLines = 1) }
-            OutlinedButton(
-                onClick = { showCheatMenu = true },
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                modifier = Modifier.weight(1f).height(touchH)
-            ) {
-                val badge = if (state.cheats.activeCount > 0) " (${state.cheats.activeCount})" else ""
-                Text("Cheat$badge", fontSize = 11.sp, maxLines = 1)
-            }
-            OutlinedButton(
-                onClick = { showSaveSlots = true },
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                modifier = Modifier.weight(1f).height(touchH)
-            ) { Text("Saves", fontSize = 11.sp, maxLines = 1) }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(tokens.modalBackdrop.copy(alpha = 0.55f))
+                    .clickable { showFormationDrawer = false }
+            )
         }
 
-        // 9. Classic 6-Button Movement Pad (3 per row, 48dp height)
-        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                Button(onClick = { viewModel.turnLeft() }, modifier = Modifier.weight(1f).height(touchH)) { Text("Turn L") }
-                Button(onClick = { viewModel.moveForward() }, modifier = Modifier.weight(1f).height(touchH)) { Text("Forward") }
-                Button(onClick = { viewModel.turnRight() }, modifier = Modifier.weight(1f).height(touchH)) { Text("Turn R") }
+        AnimatedVisibility(
+            visible = showFormationDrawer,
+            enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(240)),
+            exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(220)),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .width(308.dp)
+                .padding(top = 64.dp, bottom = 12.dp, end = 6.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = tokens.modalCard,
+                border = BorderStroke(2.dp, tokens.bronzeTrim),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "PARTY & FORMATION",
+                                color = tokens.accentPrimary,
+                                fontFamily = FontFamily.Serif,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                text = "Tap tile to lead · Swap Front/Back",
+                                color = tokens.textMuted,
+                                fontSize = 10.sp
+                            )
+                        }
+                        TextButton(onClick = { showFormationDrawer = false }) {
+                            Text("Close", color = tokens.textMuted, fontSize = 11.sp)
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        state.champions.forEachIndexed { idx, champ ->
+                            GothicDrawerChampionCard(
+                                champion = champ,
+                                slotIndex = idx,
+                                totalParty = state.champions.size,
+                                isSelected = idx == activeIdx,
+                                cobble = cobbleBmp,
+                                gem = art.championGem(idx),
+                                portrait = art.portrait(champ.name),
+                                weaponIcon = art.weaponIconFor(champ.rightHand),
+                                onSelect = { viewModel.selectCaster(idx) },
+                                onOpenBag = {
+                                    inspectedChampIndex = idx
+                                    showFormationDrawer = false
+                                },
+                                onMoveUp = { if (idx > 0) viewModel.swapChampions(idx, idx - 1) },
+                                onMoveDown = { if (idx < state.champions.lastIndex) viewModel.swapChampions(idx, idx + 1) }
+                            )
+                        }
+                    }
+                }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                Button(onClick = { viewModel.strafeLeft() }, modifier = Modifier.weight(1f).height(touchH)) { Text("Left") }
-                Button(onClick = { viewModel.moveBackward() }, modifier = Modifier.weight(1f).height(touchH)) { Text("Back") }
-                Button(onClick = { viewModel.strafeRight() }, modifier = Modifier.weight(1f).height(touchH)) { Text("Right") }
+        }
+    }
+}
+
+@Composable
+private fun CobbleTileSurface(
+    cobble: ImageBitmap?,
+    borderColor: Color,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val tokens = LocalUiBlueprint.current.tokens
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .clip(shape)
+            .background(tokens.elevatedSurfaceBg)
+            .border(1.dp, borderColor, shape)
+            .alpha(if (enabled) 1f else 0.45f)
+            .clickable(enabled = enabled, onClick = onClick)
+    ) {
+        if (cobble != null) {
+            Image(
+                bitmap = cobble,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                alpha = 0.85f,
+                modifier = Modifier.matchParentSize()
+            )
+        }
+        content()
+    }
+}
+
+@Composable
+private fun GothicMiniChampionFrame(
+    champion: Champion,
+    slotIndex: Int,
+    isSelected: Boolean,
+    cobble: ImageBitmap?,
+    gem: ImageBitmap?,
+    portrait: ImageBitmap?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val tokens = LocalUiBlueprint.current.tokens
+    val hpFrac = (champion.hp.toFloat() / champion.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val stFrac = (champion.stamina.toFloat() / champion.maxStamina.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val mpFrac = (champion.mana.toFloat() / champion.maxMana.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val shape = RoundedCornerShape(5.dp)
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(tokens.surfaceBg)
+            .border(
+                width = if (isSelected) 1.5.dp else 1.dp,
+                color = if (isSelected) tokens.accentPrimary else tokens.bronzeTrim.copy(alpha = 0.7f),
+                shape = shape
+            )
+            .clickable(onClick = onClick)
+    ) {
+        if (cobble != null) {
+            Image(
+                bitmap = cobble,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                alpha = 0.35f,
+                modifier = Modifier.matchParentSize()
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(3.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            // Dark iron nameplate + Faceted Colored Gem
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(tokens.shellBg.copy(alpha = 0.85f), RoundedCornerShape(2.dp))
+                    .padding(horizontal = 2.dp, vertical = 1.dp)
+            ) {
+                if (gem != null) {
+                    Image(
+                        bitmap = gem,
+                        contentDescription = null,
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+                Text(
+                    text = champion.name.uppercase(),
+                    color = if (champion.isAlive) {
+                        if (isSelected) tokens.accentPrimary else tokens.textPrimary
+                    } else tokens.danger,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 8.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip
+                )
             }
+            // Portrait + 3 vertical DM-style HP/ST/MP bars
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (portrait != null) {
+                    Image(
+                        bitmap = portrait,
+                        contentDescription = champion.name,
+                        contentScale = ContentScale.Crop,
+                        colorFilter = if (champion.isAlive) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .border(1.dp, tokens.bronzeTrim.copy(alpha = 0.8f), RoundedCornerShape(3.dp))
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    VerticalStatBar(hpFrac, tokens.danger, Modifier.weight(1f).fillMaxHeight())
+                    VerticalStatBar(stFrac, tokens.success, Modifier.weight(1f).fillMaxHeight())
+                    VerticalStatBar(mpFrac, tokens.manaAccent, Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VerticalStatBar(fraction: Float, fillColor: Color, modifier: Modifier = Modifier) {
+    val tokens = LocalUiBlueprint.current.tokens
+    Box(
+        contentAlignment = Alignment.BottomCenter,
+        modifier = modifier
+            .clip(RoundedCornerShape(2.dp))
+            .background(tokens.shellBg)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(fraction.coerceIn(0f, 1f))
+                .background(fillColor)
+        )
+    }
+}
+
+@Composable
+private fun GothicAssetCobbleTile(
+    label: String,
+    icon: ImageBitmap?,
+    cobble: ImageBitmap?,
+    enabled: Boolean,
+    highlight: Boolean,
+    scaleAnim: Float,
+    floatOffset: Float,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val tokens = LocalUiBlueprint.current.tokens
+    CobbleTileSurface(
+        cobble = cobble,
+        borderColor = if (highlight) tokens.accentSecondary else tokens.borderColor.copy(alpha = 0.7f),
+        enabled = enabled,
+        modifier = modifier,
+        onClick = onClick
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(vertical = 3.dp, horizontal = 4.dp)
+        ) {
+            if (icon != null) {
+                Image(
+                    bitmap = icon,
+                    contentDescription = label,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .graphicsLayer {
+                            scaleX = scaleAnim
+                            scaleY = scaleAnim
+                            translationY = floatOffset
+                        }
+                )
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(tokens.shellBg.copy(alpha = 0.82f))
+                    .padding(vertical = 1.dp)
+            ) {
+                Text(
+                    text = label,
+                    color = if (highlight) tokens.accentSecondary else tokens.textPrimary,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BorderlessRuneStoneTile(
+    runeName: String,
+    runeIndex: Int,
+    elementColor: Color,
+    runeStone: ImageBitmap?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(5.dp)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .clip(shape)
+            .clickable(onClick = onClick)
+    ) {
+        // Pure raw carved Norse-gothic rune stone slab with ZERO outer color border!
+        if (runeStone != null) {
+            Image(
+                bitmap = runeStone,
+                contentDescription = runeName,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.matchParentSize()
+            )
+        }
+        // Soft elemental inner glow radiating purely from the carved glyph inside the stone
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val cx = size.width * 0.5f
+            val cy = size.height * 0.40f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(elementColor.copy(alpha = 0.36f), Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = size.minDimension * 0.48f
+                ),
+                radius = size.minDimension * 0.48f,
+                center = Offset(cx, cy)
+            )
+            val r = size.minDimension * 0.21f
+            val stroke = Stroke(width = 2.2f, cap = StrokeCap.Round)
+            when (runeIndex % 6) {
+                0 -> {
+                    drawCircle(color = elementColor, radius = r * 0.55f, center = Offset(cx, cy), style = stroke)
+                    for (deg in 0 until 360 step 45) {
+                        val rad = deg * PI.toFloat() / 180f
+                        drawLine(
+                            color = elementColor,
+                            start = Offset(cx + cos(rad) * r * 0.78f, cy + sin(rad) * r * 0.78f),
+                            end = Offset(cx + cos(rad) * r * 1.25f, cy + sin(rad) * r * 1.25f),
+                            strokeWidth = 2f
+                        )
+                    }
+                }
+                1 -> {
+                    drawCircle(color = elementColor, radius = r * 0.9f, center = Offset(cx, cy), style = stroke)
+                    drawLine(elementColor, Offset(cx, cy - r * 1.15f), Offset(cx, cy + r * 1.15f), strokeWidth = 2.2f)
+                }
+                2 -> {
+                    val tri = Path().apply {
+                        moveTo(cx, cy - r)
+                        lineTo(cx - r * 0.95f, cy + r * 0.85f)
+                        lineTo(cx + r * 0.95f, cy + r * 0.85f)
+                        close()
+                    }
+                    drawPath(tri, color = elementColor, style = stroke)
+                    drawLine(elementColor, Offset(cx, cy - r), Offset(cx, cy + r * 0.85f), strokeWidth = 1.8f)
+                }
+                3 -> {
+                    val dia = Path().apply {
+                        moveTo(cx, cy - r)
+                        lineTo(cx + r * 0.95f, cy)
+                        lineTo(cx, cy + r)
+                        lineTo(cx - r * 0.95f, cy)
+                        close()
+                    }
+                    drawPath(dia, color = elementColor, style = stroke)
+                    drawCircle(color = elementColor, radius = 2.5f, center = Offset(cx, cy))
+                }
+                4 -> {
+                    val zig = Path().apply {
+                        moveTo(cx - r * 0.8f, cy - r * 0.9f)
+                        lineTo(cx + r * 0.8f, cy - r * 0.15f)
+                        lineTo(cx - r * 0.8f, cy + r * 0.25f)
+                        lineTo(cx + r * 0.8f, cy + r * 0.9f)
+                    }
+                    drawPath(zig, color = elementColor, style = stroke)
+                }
+                else -> {
+                    val hg = Path().apply {
+                        moveTo(cx - r * 0.8f, cy - r * 0.9f)
+                        lineTo(cx + r * 0.8f, cy - r * 0.9f)
+                        lineTo(cx - r * 0.8f, cy + r * 0.9f)
+                        lineTo(cx + r * 0.8f, cy + r * 0.9f)
+                        close()
+                    }
+                    drawPath(hg, color = elementColor, style = stroke)
+                }
+            }
+        }
+        Text(
+            text = runeName.uppercase(),
+            color = elementColor,
+            fontFamily = FontFamily.Serif,
+            fontWeight = FontWeight.Bold,
+            fontSize = 9.sp,
+            maxLines = 1,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 3.dp)
+        )
+    }
+}
+
+@Composable
+private fun CobbleArrowTile(
+    kind: String,
+    cobble: ImageBitmap?,
+    arrowColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val tokens = LocalUiBlueprint.current.tokens
+    CobbleTileSurface(
+        cobble = cobble,
+        borderColor = tokens.borderColor.copy(alpha = 0.55f),
+        modifier = modifier,
+        onClick = onClick
+    ) {
+        Canvas(modifier = Modifier.size(24.dp)) {
+            val cx = size.width * 0.5f
+            val cy = size.height * 0.5f
+            val r = size.minDimension * 0.42f
+            when (kind) {
+                "UP" -> {
+                    val p = Path().apply {
+                        moveTo(cx, cy - r)
+                        lineTo(cx + r * 0.88f, cy + r * 0.25f)
+                        lineTo(cx + r * 0.35f, cy + r * 0.25f)
+                        lineTo(cx + r * 0.35f, cy + r * 0.92f)
+                        lineTo(cx - r * 0.35f, cy + r * 0.92f)
+                        lineTo(cx - r * 0.35f, cy + r * 0.25f)
+                        lineTo(cx - r * 0.88f, cy + r * 0.25f)
+                        close()
+                    }
+                    drawPath(p, color = arrowColor)
+                }
+                "DOWN" -> {
+                    val p = Path().apply {
+                        moveTo(cx, cy + r)
+                        lineTo(cx + r * 0.88f, cy - r * 0.25f)
+                        lineTo(cx + r * 0.35f, cy - r * 0.25f)
+                        lineTo(cx + r * 0.35f, cy - r * 0.92f)
+                        lineTo(cx - r * 0.35f, cy - r * 0.92f)
+                        lineTo(cx - r * 0.35f, cy - r * 0.25f)
+                        lineTo(cx - r * 0.88f, cy - r * 0.25f)
+                        close()
+                    }
+                    drawPath(p, color = arrowColor)
+                }
+                "LEFT" -> {
+                    val p = Path().apply {
+                        moveTo(cx - r, cy)
+                        lineTo(cx + r * 0.25f, cy - r * 0.85f)
+                        lineTo(cx + r * 0.25f, cy - r * 0.35f)
+                        lineTo(cx + r * 0.92f, cy - r * 0.35f)
+                        lineTo(cx + r * 0.92f, cy + r * 0.35f)
+                        lineTo(cx + r * 0.25f, cy + r * 0.35f)
+                        lineTo(cx + r * 0.25f, cy + r * 0.85f)
+                        close()
+                    }
+                    drawPath(p, color = arrowColor)
+                }
+                "RIGHT" -> {
+                    val p = Path().apply {
+                        moveTo(cx + r, cy)
+                        lineTo(cx - r * 0.25f, cy - r * 0.85f)
+                        lineTo(cx - r * 0.25f, cy - r * 0.35f)
+                        lineTo(cx - r * 0.92f, cy - r * 0.35f)
+                        lineTo(cx - r * 0.92f, cy + r * 0.35f)
+                        lineTo(cx - r * 0.25f, cy + r * 0.35f)
+                        lineTo(cx - r * 0.25f, cy + r * 0.85f)
+                        close()
+                    }
+                    drawPath(p, color = arrowColor)
+                }
+                "TURN_L" -> {
+                    drawArc(
+                        color = arrowColor,
+                        startAngle = 200f,
+                        sweepAngle = 170f,
+                        useCenter = false,
+                        style = Stroke(width = 3.2f, cap = StrokeCap.Round)
+                    )
+                    val tip = Path().apply {
+                        moveTo(cx - r * 1.05f, cy - r * 0.05f)
+                        lineTo(cx - r * 0.32f, cy - r * 0.78f)
+                        lineTo(cx - r * 0.18f, cy + r * 0.15f)
+                        close()
+                    }
+                    drawPath(tip, color = arrowColor)
+                }
+                "TURN_R" -> {
+                    drawArc(
+                        color = arrowColor,
+                        startAngle = 170f,
+                        sweepAngle = 170f,
+                        useCenter = false,
+                        style = Stroke(width = 3.2f, cap = StrokeCap.Round)
+                    )
+                    val tip = Path().apply {
+                        moveTo(cx + r * 1.05f, cy - r * 0.05f)
+                        lineTo(cx + r * 0.32f, cy - r * 0.78f)
+                        lineTo(cx + r * 0.18f, cy + r * 0.15f)
+                        close()
+                    }
+                    drawPath(tip, color = arrowColor)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GothicDrawerChampionCard(
+    champion: Champion,
+    slotIndex: Int,
+    totalParty: Int,
+    isSelected: Boolean,
+    cobble: ImageBitmap?,
+    gem: ImageBitmap?,
+    portrait: ImageBitmap?,
+    weaponIcon: ImageBitmap?,
+    onSelect: () -> Unit,
+    onOpenBag: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit
+) {
+    val tokens = LocalUiBlueprint.current.tokens
+    val gemColor = tokens.championGemColor(slotIndex)
+    val posLabel = when (slotIndex) {
+        0 -> "FRONT LEFT"
+        1 -> "FRONT RIGHT"
+        2 -> "BACK LEFT"
+        else -> "BACK RIGHT"
+    }
+    val hpFrac = (champion.hp.toFloat() / champion.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val stFrac = (champion.stamina.toFloat() / champion.maxStamina.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val mpFrac = (champion.mana.toFloat() / champion.maxMana.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val shape = RoundedCornerShape(7.dp)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(tokens.surfaceBg)
+            .border(
+                width = if (isSelected) 2.dp else 1.dp,
+                color = if (isSelected) tokens.accentPrimary else tokens.bronzeTrim.copy(alpha = 0.75f),
+                shape = shape
+            )
+            .clickable(onClick = onSelect)
+    ) {
+        if (cobble != null) {
+            Image(
+                bitmap = cobble,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                alpha = 0.32f,
+                modifier = Modifier.matchParentSize()
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            // Ornate header with matching faceted gem + accent underline
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(tokens.shellBg.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (gem != null) {
+                        Image(bitmap = gem, contentDescription = null, modifier = Modifier.size(20.dp))
+                    }
+                    Text(
+                        text = champion.name.uppercase(),
+                        color = if (isSelected) tokens.accentPrimary else tokens.textPrimary,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
+                Text(
+                    text = posLabel,
+                    color = gemColor,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.sp
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.5.dp)
+                    .background(gemColor.copy(alpha = 0.85f))
+            )
+
+            // Body: Portrait | HP/ST/MP Bars | Held Weapon Slot
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (portrait != null) {
+                    Image(
+                        bitmap = portrait,
+                        contentDescription = champion.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .border(1.5.dp, tokens.bronzeTrim, RoundedCornerShape(4.dp))
+                            .clickable(onClick = onOpenBag)
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    DrawerStatRow("HP", "${champion.hp}/${champion.maxHp}", hpFrac, tokens.danger)
+                    DrawerStatRow("ST", "${champion.stamina}/${champion.maxStamina}", stFrac, tokens.success)
+                    DrawerStatRow("MP", "${champion.mana}/${champion.maxMana}", mpFrac, tokens.manaAccent)
+                }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier
+                        .width(58.dp)
+                        .clickable(onClick = onOpenBag)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(tokens.shellBg.copy(alpha = 0.9f))
+                            .border(1.dp, tokens.bronzeTrim.copy(alpha = 0.7f), RoundedCornerShape(5.dp))
+                    ) {
+                        if (weaponIcon != null) {
+                            Image(bitmap = weaponIcon, contentDescription = null, modifier = Modifier.size(30.dp))
+                        }
+                    }
+                    Text(
+                        text = champion.rightHand?.name ?: "Unarmed",
+                        color = tokens.textMuted,
+                        fontSize = 8.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // Compact formation swap & bag controls
+            if (totalParty > 1) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onMoveUp,
+                        enabled = slotIndex > 0,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(30.dp)
+                    ) { Text("▲ Forward", fontSize = 10.sp) }
+                    OutlinedButton(
+                        onClick = onMoveDown,
+                        enabled = slotIndex < totalParty - 1,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(30.dp)
+                    ) { Text("▼ Back", fontSize = 10.sp) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerStatRow(label: String, value: String, frac: Float, color: Color) {
+    val tokens = LocalUiBlueprint.current.tokens
+    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(label, color = tokens.textPrimary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(value, color = tokens.textMuted, fontSize = 9.sp)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(tokens.shellBg)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(frac)
+                    .background(color)
+            )
         }
     }
 }

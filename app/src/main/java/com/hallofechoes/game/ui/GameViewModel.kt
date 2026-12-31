@@ -84,6 +84,23 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun queueAndCastSpell(powerRune: String, sequence: List<String>) =
         _state.update { GameEngine.queueAndCastSpell(it, powerRune, sequence) }
     fun selectCaster(index: Int) = _state.update { it.copy(activeCasterIndex = index) }
+
+    fun swapChampions(fromIndex: Int, toIndex: Int) = _state.update { s ->
+        if (fromIndex !in s.champions.indices || toIndex !in s.champions.indices || fromIndex == toIndex) {
+            s
+        } else {
+            val reordered = s.champions.toMutableList()
+            val tmp = reordered[fromIndex]
+            reordered[fromIndex] = reordered[toIndex]
+            reordered[toIndex] = tmp
+            val nextActive = when (s.activeCasterIndex) {
+                fromIndex -> toIndex
+                toIndex -> fromIndex
+                else -> s.activeCasterIndex
+            }
+            s.copy(champions = reordered, activeCasterIndex = nextActive)
+        }
+    }
     fun toggleSleep() = _state.update { GameEngine.toggleSleep(it) }
     fun toggleMute() {
         val next = !_isMuted.value
