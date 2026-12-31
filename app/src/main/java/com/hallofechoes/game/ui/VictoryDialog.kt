@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.hallofechoes.game.engine.GameEngine
 import com.hallofechoes.game.engine.GameState
 import com.hallofechoes.game.engine.Item
 import com.hallofechoes.game.engine.ItemCategory
@@ -46,7 +47,7 @@ fun VictoryDialog(
             weightKg = 1.2f
         )
     )?.bitmap
-    val survivors = state.champions.count { it.isAlive }
+    val stats = GameEngine.expeditionStats(state)
 
     Dialog(
         onDismissRequest = onContinueExploring,
@@ -107,12 +108,12 @@ fun VictoryDialog(
                 ) {
                     VictoryStatCard(
                         label = "Monsters Slain",
-                        value = "${state.monstersSlain}",
+                        value = "${stats.monstersSlain}",
                         modifier = Modifier.weight(1f)
                     )
                     VictoryStatCard(
                         label = "Lore Plaques",
-                        value = "${state.discoveredInscriptions.size}",
+                        value = "${stats.plaquesDiscovered}/${stats.plaquesTotal}",
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -121,13 +122,13 @@ fun VictoryDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     VictoryStatCard(
-                        label = "Survivors",
-                        value = "$survivors/${state.champions.size}",
+                        label = "Floors Explored",
+                        value = "${stats.levelsVisited}/${stats.totalLevels}",
                         modifier = Modifier.weight(1f)
                     )
                     VictoryStatCard(
-                        label = "Expedition Ticks",
-                        value = "${state.tick}",
+                        label = "Survivors",
+                        value = "${stats.survivors}/${stats.partySize}",
                         modifier = Modifier.weight(1f)
                     )
                 }

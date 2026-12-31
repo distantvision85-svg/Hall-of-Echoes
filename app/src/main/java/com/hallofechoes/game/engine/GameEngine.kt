@@ -245,6 +245,34 @@ object GameEngine {
         return if (tile.type == TileType.WALL && !tile.wallInscription.isNullOrBlank()) tile.wallInscription else null
     }
 
+    data class ExpeditionStats(
+        val monstersSlain: Int,
+        val plaquesDiscovered: Int,
+        val plaquesTotal: Int,
+        val levelsVisited: Int,
+        val totalLevels: Int,
+        val survivors: Int,
+        val partySize: Int,
+        val tick: Long,
+        val hasWon: Boolean
+    )
+
+    fun expeditionStats(state: GameState): ExpeditionStats {
+        val plaques = allLorePlaques(state)
+        val visitedFloorCount = state.visitedTiles.count { it.value.isNotEmpty() }.coerceAtLeast(1)
+        return ExpeditionStats(
+            monstersSlain = state.monstersSlain,
+            plaquesDiscovered = plaques.count { it.discovered },
+            plaquesTotal = plaques.size,
+            levelsVisited = visitedFloorCount.coerceAtMost(state.levels.size.coerceAtLeast(1)),
+            totalLevels = state.levels.size,
+            survivors = state.champions.count { it.isAlive },
+            partySize = state.champions.size,
+            tick = state.tick,
+            hasWon = state.hasWon
+        )
+    }
+
     data class LorePlaqueEntry(
         val levelIndex: Int,
         val levelName: String,

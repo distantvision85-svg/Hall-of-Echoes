@@ -179,7 +179,7 @@ fun SettingsDialog(
                 } else {
                     val remaining = (5 - sealTapCount).coerceAtLeast(1)
                     val sealHint = if (sealTapCount == 0) {
-                        "Hall of Echoes v1.8.0 · Arcane Seal"
+                        "Hall of Echoes v2.0.0 · Arcane Seal"
                     } else {
                         "Arcane Seal stirs… ($remaining more)"
                     }

@@ -795,7 +795,8 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                                     showFormationDrawer = false
                                 },
                                 onMoveUp = { if (idx > 0) viewModel.swapChampions(idx, idx - 1) },
-                                onMoveDown = { if (idx < state.champions.lastIndex) viewModel.swapChampions(idx, idx + 1) }
+                                onMoveDown = { if (idx < state.champions.lastIndex) viewModel.swapChampions(idx, idx + 1) },
+                                onPromoteLead = { if (idx > 0) viewModel.promoteChampionToFront(idx) }
                             )
                         }
                     }
@@ -1301,7 +1302,8 @@ private fun GothicDrawerChampionCard(
     onSelect: () -> Unit,
     onOpenBag: () -> Unit,
     onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit
+    onMoveDown: () -> Unit,
+    onPromoteLead: () -> Unit
 ) {
     val tokens = LocalUiBlueprint.current.tokens
     val gemColor = tokens.championGemColor(slotIndex)
@@ -1459,6 +1461,14 @@ private fun GothicDrawerChampionCard(
                             .weight(1f)
                             .height(30.dp)
                     ) { Text("▼ Back", fontSize = 10.sp) }
+                    OutlinedButton(
+                        onClick = onPromoteLead,
+                        enabled = slotIndex > 0,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(30.dp)
+                    ) { Text("★ Lead", fontSize = 10.sp) }
                 }
             }
         }
