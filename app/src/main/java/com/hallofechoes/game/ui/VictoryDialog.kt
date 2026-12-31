@@ -45,7 +45,7 @@ fun VictoryDialog(
             category = ItemCategory.MISC,
             weightKg = 1.2f
         )
-    )?.base
+    )?.bitmap
     val survivors = state.champions.count { it.isAlive }
 
     Dialog(
