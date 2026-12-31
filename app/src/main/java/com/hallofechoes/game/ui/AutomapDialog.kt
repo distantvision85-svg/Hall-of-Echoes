@@ -84,6 +84,22 @@ fun AutomapDialog(
                                     TileType.ALTAR -> tokens.runeKai
                                 }
                                 drawRect(tileColor, Offset(left + 1f, top + 1f), Size(cell - 2f, cell - 2f))
+                                if (tile.type == TileType.FLOOR && GameEngine.hasPressurePlateAt(level, x, y)) {
+                                    val pad = cell * 0.28f
+                                    drawRect(
+                                        color = tokens.bronzeTrim,
+                                        topLeft = Offset(left + pad, top + pad),
+                                        size = Size(cell - pad * 2f, cell - pad * 2f)
+                                    )
+                                }
+                                if (GameEngine.isLorePlaqueAt(level, x, y)) {
+                                    val pad = cell * 0.30f
+                                    drawRect(
+                                        color = tokens.accentSecondary,
+                                        topLeft = Offset(left + pad, top + pad),
+                                        size = Size(cell - pad * 2f, cell - pad * 2f)
+                                    )
+                                }
                             }
                         }
 
@@ -108,7 +124,7 @@ fun AutomapDialog(
                 }
 
                 Text(
-                    "Gold: Party / Stairs Down · Blue: Stairs Up / Fountain · Green: Altar of Vi · Bronze: Door · Red: Pit / Foe",
+                    "Gold: Party / Stairs Down · Blue: Stairs Up / Fountain · Green: Altar · Cyan: Mirror / Plaque · Bronze: Door / Plate · Red: Pit / Foe",
                     color = tokens.textMuted,
                     fontSize = 10.sp
                 )

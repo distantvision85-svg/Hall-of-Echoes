@@ -85,6 +85,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { GameEngine.queueAndCastSpell(it, powerRune, sequence) }
     fun selectCaster(index: Int) = _state.update { it.copy(activeCasterIndex = index) }
 
+    fun promoteChampionToFront(index: Int) = _state.update { GameEngine.promoteChampionToFront(it, index) }
+
     fun swapChampions(fromIndex: Int, toIndex: Int) = _state.update { s ->
         if (fromIndex !in s.champions.indices || toIndex !in s.champions.indices || fromIndex == toIndex) {
             s

@@ -277,6 +277,29 @@ object GameEngine {
                 (it.trigger == ActuatorTrigger.PARTY_STEP || it.trigger == ActuatorTrigger.ITEM_WEIGHT)
         }
 
+    fun isLorePlaqueAt(level: DungeonLevel, x: Int, y: Int): Boolean {
+        val tile = level.tileAt(x, y)
+        return tile.type == TileType.WALL && !tile.wallInscription.isNullOrBlank()
+    }
+
+    fun hasOpenPitAt(level: DungeonLevel, x: Int, y: Int): Boolean {
+        val tile = level.tileAt(x, y)
+        return tile.type == TileType.PIT && tile.pitOpen
+    }
+
+    fun promoteChampionToFront(state: GameState, champIndex: Int): GameState {
+        if (champIndex !in state.champions.indices || champIndex == 0) return state
+        val mutable = state.champions.toMutableList()
+        val target = mutable.removeAt(champIndex)
+        mutable.add(0, target)
+        val nextActive = when {
+            state.activeCasterIndex == champIndex -> 0
+            state.activeCasterIndex < champIndex -> state.activeCasterIndex + 1
+            else -> state.activeCasterIndex
+        }
+        return state.copy(champions = mutable, activeCasterIndex = nextActive)
+    }
+
     fun activeBossNearParty(state: GameState): Monster? =
         state.currentLevel.monsters.firstOrNull { m ->
             m.kind == "warden" && m.hp > 0 &&
@@ -400,7 +423,15 @@ object GameEngine {
                         wounds = c.wounds + BodyPart.FEET
                     ) else c
                 }
-                next = emitSound(next.copy(champions = damaged), SoundEvent.HURT)
+                next = emitSound(
+                    next.copy(
+                        champions = damaged,
+                        lastDamageText = "-12 PIT",
+                        lastDamageTick = next.tick,
+                        lastDamageHostile = true
+                    ),
+                    SoundEvent.HURT
+                )
             }
             val lowerIdx = next.currentLevelIndex + 1
             if (lowerIdx < next.levels.size) {
