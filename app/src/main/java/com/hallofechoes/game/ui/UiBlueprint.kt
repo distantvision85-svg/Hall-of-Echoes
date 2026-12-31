@@ -83,7 +83,7 @@ data class BiomeSpec(
 @Serializable
 data class UiBlueprintSpec(
     val blueprintId: String = "hall_of_echoes_torchlit_stone",
-    val version: String = "1.4.0",
+    val version: String = "1.4.1",
     val displayName: String = "Gothic Stone & Runic Bronze",
     val tokens: ThemeTokenSpec = ThemeTokenSpec(),
     val layout: LayoutSpec = LayoutSpec(),

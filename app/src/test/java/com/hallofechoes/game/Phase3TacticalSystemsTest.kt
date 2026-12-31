@@ -103,7 +103,7 @@ class Phase3TacticalSystemsTest {
             levels = listOf(openCorridorLevel(listOf(mob)))
         )
 
-        s = GameEngine.performCombatAction(s, 0, CombatAction.SLASH)
+        s = GameEngine.performCombatAction(s, 0, CombatAction.SWING)
         assertTrue(s.currentLevel.monsters.isEmpty())
         assertEquals(1, s.currentLevel.floorItems.size)
         assertEquals(2, s.currentLevel.floorItems.first().x)
