@@ -109,6 +109,24 @@ class SoundEngine {
             val freq = if (t < 0.05) 660.0 else 990.0
             sin(2.0 * PI * freq * t) * env * 0.42
         }
+        SoundEvent.BOSS_PHASE -> renderSamples(0.55) { t ->
+            val env = exp(-t * 3.8)
+            val growl = sin(2.0 * PI * (64.0 + sin(t * 28.0) * 9.0) * t)
+            val brass = sin(2.0 * PI * 128.0 * t) * 0.45 + sin(2.0 * PI * 192.0 * t) * 0.25
+            val grit = (Random.nextDouble() * 2.0 - 1.0) * 0.18
+            (growl * 0.65 + brass + grit) * env * 0.55
+        }
+        SoundEvent.VICTORY -> renderSamples(0.85) { t ->
+            val note = when {
+                t < 0.16 -> 523.25 // C5
+                t < 0.32 -> 659.25 // E5
+                t < 0.48 -> 783.99 // G5
+                else -> 1046.50    // C6
+            }
+            val env = if (t < 0.48) exp(-(t % 0.16) * 6.5) else exp(-(t - 0.48) * 3.2)
+            val tone = sin(2.0 * PI * note * t) * 0.65 + sin(2.0 * PI * (note * 1.5) * t) * 0.22
+            tone * env * 0.46
+        }
     }
 
     private fun renderSamples(durationSec: Double, generator: (Double) -> Double): ShortArray {

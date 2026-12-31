@@ -315,6 +315,48 @@ object GameEngine {
         return tile.type == TileType.PIT && tile.pitOpen
     }
 
+    fun startNewGamePlus(state: GameState, freshLevels: List<DungeonLevel>): GameState {
+        val nextCycle = state.newGamePlusCycle + 1
+        val hpMult = 1.0 + nextCycle * 0.35
+        val atkMult = 1.0 + nextCycle * 0.20
+        val scaledLevels = freshLevels.map { lvl ->
+            lvl.copy(
+                monsters = lvl.monsters.map { m ->
+                    val scaledMaxHp = (m.maxHp * hpMult).toInt().coerceAtLeast(m.maxHp + 10)
+                    val scaledAtk = (m.attackDamage * atkMult).toInt().coerceAtLeast(m.attackDamage + 2)
+                    m.copy(hp = scaledMaxHp, maxHp = scaledMaxHp, attackDamage = scaledAtk, bossPhase = 1)
+                }
+            )
+        }
+        val restoredChamps = state.champions.map { c ->
+            c.copy(
+                hp = c.maxHp,
+                stamina = c.maxStamina,
+                mana = c.maxMana,
+                food = 1000,
+                water = 1000,
+                poisonTicks = 0,
+                wounds = emptySet(),
+                actionCooldownTicks = 0
+            )
+        }
+        return revealAroundParty(
+            GameState(
+                tick = 0L,
+                currentLevelIndex = 0,
+                partyX = 1,
+                partyY = 1,
+                partyFacing = Direction.EAST,
+                champions = restoredChamps,
+                activeCasterIndex = 0,
+                cheats = state.cheats,
+                levels = scaledLevels,
+                newGamePlusCycle = nextCycle,
+                messageLog = listOf("New Game+ Cycle $nextCycle begins! The labyrinth grows deadlier.")
+            )
+        )
+    }
+
     fun promoteChampionToFront(state: GameState, champIndex: Int): GameState {
         if (champIndex !in state.champions.indices || champIndex == 0) return state
         val mutable = state.champions.toMutableList()
@@ -595,13 +637,17 @@ object GameEngine {
         )
         val newChamps = state.champions.toMutableList().apply { this[champIdx] = updatedChamp }
         val won = state.hasWon || floorItem.item.id == "relic_echo_crown"
-        val pickupMsg = if (floorItem.item.id == "relic_echo_crown") {
+        val isCrown = floorItem.item.id == "relic_echo_crown"
+        val pickupMsg = if (isCrown) {
             "${champ.name} claims the Crown of Echoes! The labyrinth's curse is broken!"
         } else {
             "${champ.name} picked up ${floorItem.item.name}."
         }
         return appendLog(
-            emitSound(state.copy(levels = newLevels, champions = newChamps, hasWon = won), SoundEvent.PICKUP),
+            emitSound(
+                state.copy(levels = newLevels, champions = newChamps, hasWon = won),
+                if (isCrown) SoundEvent.VICTORY else SoundEvent.PICKUP
+            ),
             pickupMsg
         )
     }
@@ -1037,7 +1083,7 @@ object GameEngine {
         )
         if (triggeredPhase2) {
             outState = appendLog(
-                emitSound(outState, SoundEvent.SPELL),
+                emitSound(outState, SoundEvent.BOSS_PHASE),
                 "${monster.name} shatters its seal — Phase II: Echo Resonance!"
             )
         }
@@ -1209,7 +1255,7 @@ object GameEngine {
                         logState = appendLog(logState, "${p.name} hits ${m.name} for ${p.power}.")
                         if (triggeredPhase2) {
                             logState = appendLog(
-                                emitSound(logState, SoundEvent.SPELL),
+                                emitSound(logState, SoundEvent.BOSS_PHASE),
                                 "${m.name} shatters its seal — Phase II: Echo Resonance!"
                             )
                         }
@@ -1253,7 +1299,7 @@ object GameEngine {
                         logState = appendLog(logState, "${p.name} hits ${m.name} for ${p.power}.")
                         if (triggeredPhase2) {
                             logState = appendLog(
-                                emitSound(logState, SoundEvent.SPELL),
+                                emitSound(logState, SoundEvent.BOSS_PHASE),
                                 "${m.name} shatters its seal — Phase II: Echo Resonance!"
                             )
                         }

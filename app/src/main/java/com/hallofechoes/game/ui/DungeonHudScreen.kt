@@ -113,7 +113,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     LaunchedEffect(state.soundSeq) {
         if (state.soundSeq > 0L) {
             when (state.lastSoundEvent) {
-                SoundEvent.HURT, SoundEvent.ATTACK, SoundEvent.SPELL ->
+                SoundEvent.HURT, SoundEvent.ATTACK, SoundEvent.SPELL, SoundEvent.BOSS_PHASE, SoundEvent.VICTORY ->
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 SoundEvent.SWITCH, SoundEvent.DOOR ->
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -171,6 +171,10 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
         VictoryDialog(
             state = state,
             onContinueExploring = { victoryDismissed = true },
+            onStartNewGamePlus = {
+                victoryDismissed = false
+                viewModel.startNewGamePlus()
+            },
             onReturnToTitle = {
                 victoryDismissed = true
                 onReturnToTitle()

@@ -53,7 +53,7 @@
   "monsters": {
     "sentinel": {
       "path": "art/monsters/enemy_sentinel.webp",
-      "emissivePath": null,
+      "emissivePath": "art/monsters/enemy_sentinel_emissive.webp",
       "width": 262,
       "height": 448,
       "anchorX": 0.418,
@@ -73,7 +73,7 @@
     },
     "wraith": {
       "path": "art/monsters/enemy_wraith.webp",
-      "emissivePath": null,
+      "emissivePath": "art/monsters/enemy_wraith_emissive.webp",
       "width": 223,
       "height": 350,
       "anchorX": 0.487,
@@ -93,7 +93,7 @@
     },
     "warden": {
       "path": "art/monsters/enemy_warden.webp",
-      "emissivePath": null,
+      "emissivePath": "art/monsters/enemy_warden_emissive.webp",
       "width": 258,
       "height": 448,
       "anchorX": 0.528,

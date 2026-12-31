@@ -46,7 +46,7 @@ enum class TileType {
 }
 
 @Serializable
-enum class SoundEvent { STEP, DOOR, SWITCH, ATTACK, SPELL, HURT, PICKUP }
+enum class SoundEvent { STEP, DOOR, SWITCH, ATTACK, SPELL, HURT, PICKUP, BOSS_PHASE, VICTORY }
 
 @Serializable
 enum class DoorState { CLOSED, OPENING, OPEN, CLOSING }
@@ -506,6 +506,7 @@ data class GameState(
     val lastDamageHostile: Boolean = false,
     val monstersSlain: Int = 0,
     val discoveredInscriptions: Set<String> = emptySet(),
+    val newGamePlusCycle: Int = 0,
     val messageLog: List<String> = listOf("You awaken in the Hall of Echoes.")
 ) {
     val currentLevel: DungeonLevel get() = levels[currentLevelIndex]

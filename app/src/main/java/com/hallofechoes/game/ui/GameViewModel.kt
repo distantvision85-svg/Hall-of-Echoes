@@ -168,6 +168,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _state.value = createFreshExpedition(appContext)
     }
 
+    fun startNewGamePlus() {
+        val fresh = createFreshExpedition(appContext)
+        _state.update { current ->
+            GameEngine.startNewGamePlus(current, fresh.levels)
+        }
+    }
+
     private fun readSlotSummaries(): List<SaveSlotSummary> = (1..3).map { num ->
         val file = slotFile(num)
         if (!file.exists()) {

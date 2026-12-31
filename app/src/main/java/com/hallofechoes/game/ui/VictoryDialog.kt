@@ -32,6 +32,7 @@ import com.hallofechoes.game.engine.SkillClass
 fun VictoryDialog(
     state: GameState,
     onContinueExploring: () -> Unit,
+    onStartNewGamePlus: () -> Unit = {},
     onReturnToTitle: () -> Unit
 ) {
     val bp = LocalUiBlueprint.current
@@ -210,6 +211,24 @@ fun VictoryDialog(
                 }
 
                 // Action Buttons
+                Button(
+                    onClick = onStartNewGamePlus,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = tokens.elevatedSurfaceBg,
+                        contentColor = tokens.accentSecondary
+                    ),
+                    border = BorderStroke(1.5.dp, tokens.accentSecondary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(touchH)
+                ) {
+                    Text(
+                        text = "New Game+ (Cycle ${state.newGamePlusCycle + 1}) — Keep Party & Gear",
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)

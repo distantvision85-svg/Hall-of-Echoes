@@ -506,7 +506,10 @@ fun DungeonViewport(
 
         // Top-right torch / camp status badge
         Text(
-            text = if (state.isSleeping) "CAMPING" else "Light ${state.effectiveLightLevel()}/6",
+            text = buildString {
+                if (state.newGamePlusCycle > 0) append("NG+${state.newGamePlusCycle} · ")
+                if (state.isSleeping) append("CAMPING") else append("Light ${state.effectiveLightLevel()}/6")
+            },
             color = if (state.isSleeping) tokens.accentSecondary else tokens.textMuted,
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
