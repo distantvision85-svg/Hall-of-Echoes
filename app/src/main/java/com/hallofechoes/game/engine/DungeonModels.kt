@@ -420,7 +420,8 @@ data class Projectile(
     val power: Int,
     val rangeRemaining: Int,
     val fromParty: Boolean,
-    val isPoisonous: Boolean = false
+    val isPoisonous: Boolean = false,
+    val carriedItem: Item? = null
 )
 
 @Serializable
@@ -498,6 +499,9 @@ data class GameState(
     val pendingEvents: List<PendingEvent> = emptyList(),
     val lastSoundEvent: SoundEvent? = null,
     val soundSeq: Long = 0L,
+    val lastDamageText: String = "",
+    val lastDamageTick: Long = -100L,
+    val lastDamageHostile: Boolean = false,
     val messageLog: List<String> = listOf("You awaken in the Hall of Echoes.")
 ) {
     val currentLevel: DungeonLevel get() = levels[currentLevelIndex]

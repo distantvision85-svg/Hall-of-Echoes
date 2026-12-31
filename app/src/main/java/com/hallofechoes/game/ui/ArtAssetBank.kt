@@ -58,6 +58,9 @@ class ArtAssetBank(
 ) {
     fun biomeWall(style: BiomeStyle): SpriteAsset? = biomeWalls[style]
 
+    fun biomeFloor(style: BiomeStyle): ImageBitmap? =
+        uiSprites["floor_${style.name.lowercase()}"] ?: uiSprites["floor_flagstone"]
+
     fun uiSprite(key: String): ImageBitmap? = uiSprites[key.lowercase()]
 
     fun championGem(slotIndex: Int): ImageBitmap? = when (slotIndex % 4) {

@@ -139,7 +139,7 @@ fun DungeonViewport(
             val baseLight = (0.30f + state.effectiveLightLevel() * 0.115f + flicker).coerceIn(0.20f, 1.0f)
             val lightFactor = if (state.isSleeping) baseLight * 0.30f else baseLight
             val biomeWallAsset = artBank.biomeWall(biome.style)
-            val flagstoneBmp = artBank.uiSprite("floor_flagstone")
+            val flagstoneBmp = artBank.biomeFloor(biome.style)
             val sconceBmp = artBank.uiSprite("torch_sconce")
             val flameBmp = artBank.uiSprite("torch_flame")
 
@@ -484,6 +484,22 @@ fun DungeonViewport(
                 .background(tokens.modalBackdrop, RoundedCornerShape(6.dp))
                 .padding(horizontal = 8.dp, vertical = 3.dp)
         )
+
+        // Floating real-time combat hit / damage popup
+        val dmgAge = state.tick - state.lastDamageTick
+        if (state.lastDamageText.isNotBlank() && dmgAge in 0L..7L) {
+            val badgeColor = if (state.lastDamageHostile) tokens.danger else tokens.accentPrimary
+            Text(
+                text = state.lastDamageText,
+                color = badgeColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .background(tokens.modalBackdrop, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+            )
+        }
     }
 }
 

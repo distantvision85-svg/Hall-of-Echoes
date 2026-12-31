@@ -120,6 +120,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun dropBackpackItem(champIndex: Int, backpackIndex: Int) =
         _state.update { GameEngine.dropBackpackItem(it, champIndex, backpackIndex) }
 
+    fun throwBackpackItem(champIndex: Int, backpackIndex: Int) =
+        _state.update { GameEngine.throwBackpackItem(it, champIndex, backpackIndex) }
+
     fun updateCheats(transform: (CheatConfig) -> CheatConfig) =
         _state.update { GameEngine.updateCheats(it, transform) }
 

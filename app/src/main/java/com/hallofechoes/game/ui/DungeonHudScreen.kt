@@ -227,6 +227,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 onEquip = { viewModel.equipFromBackpack(idx, it) },
                 onUnequip = { viewModel.unequipToBackpack(idx, it) },
                 onConsume = { viewModel.consumeBackpackItem(idx, it) },
+                onThrow = { viewModel.throwBackpackItem(idx, it) },
                 onDrop = { viewModel.dropBackpackItem(idx, it) },
                 onDismiss = { inspectedChampIndex = null }
             )
@@ -889,13 +890,25 @@ private fun GothicMiniChampionFrame(
             ) {
                 if (portrait != null) {
                     val isPoisoned = champion.isAlive && champion.poisonTicks > 0
+                    val isHungryOrThirsty = champion.isAlive && !isPoisoned && (champion.food < 200 || champion.water < 200)
+                    val statusBadgeText = when {
+                        isPoisoned -> "PSN"
+                        isHungryOrThirsty && champion.water < champion.food -> "THR"
+                        isHungryOrThirsty -> "HUN"
+                        else -> null
+                    }
+                    val statusColor = when {
+                        isPoisoned -> tokens.runeKai
+                        isHungryOrThirsty -> tokens.runeSol
+                        else -> tokens.bronzeTrim.copy(alpha = 0.8f)
+                    }
                     Box(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(RoundedCornerShape(3.dp))
                             .border(
-                                width = if (isPoisoned) 1.5.dp else 1.dp,
-                                color = if (isPoisoned) tokens.runeKai else tokens.bronzeTrim.copy(alpha = 0.8f),
+                                width = if (statusBadgeText != null) 1.5.dp else 1.dp,
+                                color = statusColor,
                                 shape = RoundedCornerShape(3.dp)
                             )
                     ) {
@@ -906,15 +919,17 @@ private fun GothicMiniChampionFrame(
                             colorFilter = if (champion.isAlive) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
                             modifier = Modifier.matchParentSize()
                         )
-                        if (isPoisoned) {
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .background(tokens.runeKai.copy(alpha = 0.22f))
-                            )
+                        if (statusBadgeText != null) {
+                            if (isPoisoned) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .background(tokens.runeKai.copy(alpha = 0.22f))
+                                )
+                            }
                             Text(
-                                text = "PSN",
-                                color = tokens.runeKai,
+                                text = statusBadgeText,
+                                color = statusColor,
                                 fontSize = 6.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,

@@ -418,6 +418,30 @@
       "width": 192,
       "height": 192,
       "bytes": 5186
+    },
+    "floor_crypt": {
+      "path": "art/biomes/floor_crypt.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 53386
+    },
+    "floor_aqueduct": {
+      "path": "art/biomes/floor_aqueduct.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 54102
+    },
+    "floor_clockwork": {
+      "path": "art/biomes/floor_clockwork.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 61790
+    },
+    "floor_sanctum": {
+      "path": "art/biomes/floor_sanctum.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 34346
     }
   }
 }

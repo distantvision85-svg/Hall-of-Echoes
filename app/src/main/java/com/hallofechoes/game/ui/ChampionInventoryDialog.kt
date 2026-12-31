@@ -22,6 +22,7 @@ fun ChampionInventoryDialog(
     onEquip: (Int) -> Unit,
     onUnequip: (EquipmentSlot) -> Unit,
     onConsume: (Int) -> Unit,
+    onThrow: (Int) -> Unit,
     onDrop: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -65,7 +66,13 @@ fun ChampionInventoryDialog(
             ) {
                 Text("HP ${champion.hp}/${champion.maxHp}  •  STA ${champion.stamina}/${champion.maxStamina}  •  MP ${champion.mana}/${champion.maxMana}", color = tokens.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 Text("STR ${champion.strength}  •  DEX ${champion.dexterity}  •  WIS ${champion.wisdom}  •  VIT ${champion.vitality}", color = tokens.textPrimary, fontSize = 11.sp)
-                Text("Anti-Magic ${champion.antiMagic}  •  Anti-Fire ${champion.antiFire}  •  Food ${champion.food}/1024  •  Water ${champion.water}/1024", color = tokens.textMuted, fontSize = 11.sp)
+                val needsSustenance = champion.isAlive && (champion.food < 200 || champion.water < 200)
+                Text(
+                    text = "Anti-Magic ${champion.antiMagic}  •  Anti-Fire ${champion.antiFire}  •  Food ${champion.food}/1024  •  Water ${champion.water}/1024",
+                    color = if (needsSustenance) tokens.runeSol else tokens.textMuted,
+                    fontSize = 11.sp,
+                    fontWeight = if (needsSustenance) FontWeight.SemiBold else FontWeight.Normal
+                )
 
                 if (champion.isAlive && champion.poisonTicks > 0) {
                     Text(
@@ -178,7 +185,10 @@ fun ChampionInventoryDialog(
                                     Text("Equip", color = tokens.accentSecondary, fontSize = 11.sp)
                                 }
                             }
-                            TextButton(onClick = { onDrop(idx) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                            TextButton(onClick = { onThrow(idx) }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                Text("Throw", color = tokens.accentPrimary, fontSize = 11.sp)
+                            }
+                            TextButton(onClick = { onDrop(idx) }, contentPadding = PaddingValues(horizontal = 5.dp)) {
                                 Text("Drop", color = tokens.danger, fontSize = 11.sp)
                             }
                         }

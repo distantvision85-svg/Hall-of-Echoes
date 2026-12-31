@@ -105,6 +105,41 @@ object GameEngine {
         )
     }
 
+    fun throwBackpackItem(state: GameState, champIndex: Int, backpackIndex: Int): GameState {
+        val champ = state.champions.getOrNull(champIndex) ?: return state
+        if (!champ.isAlive) return state
+        val item = champ.backpack.getOrNull(backpackIndex) ?: return state
+        val remaining = champ.backpack.filterIndexed { i, _ -> i != backpackIndex }
+        val updatedChamp = champ
+            .copy(
+                backpack = remaining,
+                stamina = (champ.stamina - 4).coerceAtLeast(0),
+                actionCooldownTicks = 6
+            )
+            .awardSkillXp(HiddenSkill.THROW, 18L, state.isInCombatXpWindow())
+        val champs = state.champions.toMutableList().apply { this[champIndex] = updatedChamp }
+        val throwPower = (item.attackPower + champ.strength / 5 + updatedChamp.hiddenSkillLevel(HiddenSkill.THROW) * 2 + 4).coerceAtLeast(5)
+        val proj = Projectile(
+            id = "throw_${state.tick}_${champIndex}",
+            name = item.name,
+            x = state.partyX,
+            y = state.partyY,
+            subTile = SubTile.NE,
+            direction = state.partyFacing,
+            power = throwPower,
+            rangeRemaining = 4,
+            fromParty = true,
+            carriedItem = item
+        )
+        return appendLog(
+            emitSound(
+                state.copy(champions = champs, projectiles = state.projectiles + proj, isSleeping = false),
+                SoundEvent.ATTACK
+            ),
+            "${champ.name} hurls ${item.name} down the corridor!"
+        )
+    }
+
     fun consumeBackpackItem(state: GameState, champIndex: Int, backpackIndex: Int): GameState {
         val champ = state.champions.getOrNull(champIndex) ?: return state
         val item = champ.backpack.getOrNull(backpackIndex) ?: return state
@@ -872,8 +907,18 @@ object GameEngine {
         } else {
             "${champ.name}'s ${action.label} hits ${monster.name} for $rawDamage$critTag."
         }
+        val popupText = if (luckyStrike) "-$rawDamage CRIT!" else "-$rawDamage"
         return appendLog(
-            emitSound(next.copy(champions = finalChamps, levels = newLevels), SoundEvent.ATTACK),
+            emitSound(
+                next.copy(
+                    champions = finalChamps,
+                    levels = newLevels,
+                    lastDamageText = popupText,
+                    lastDamageTick = next.tick,
+                    lastDamageHostile = false
+                ),
+                SoundEvent.ATTACK
+            ),
             msg
         )
     }
@@ -1004,6 +1049,9 @@ object GameEngine {
             val ny = p.y + p.direction.dy
             val tile = level.tileAt(nx, ny)
             if (!tile.isPassable() || p.rangeRemaining <= 0) {
+                p.carriedItem?.let { item ->
+                    floorItems.add(FloorItem(item, x = p.x, y = p.y, subTile = p.subTile))
+                }
                 continue
             }
             if (p.fromParty) {
@@ -1011,6 +1059,14 @@ object GameEngine {
                 if (hitIdx >= 0) {
                     val m = monsters[hitIdx]
                     val remHp = (m.hp - p.power).coerceAtLeast(0)
+                    p.carriedItem?.let { item ->
+                        floorItems.add(FloorItem(item, x = nx, y = ny, subTile = m.subTile))
+                    }
+                    logState = logState.copy(
+                        lastDamageText = "-${p.power}",
+                        lastDamageTick = state.tick,
+                        lastDamageHostile = false
+                    )
                     if (remHp == 0) {
                         monsters.removeAt(hitIdx)
                         val dropped = lootForDefeatedMonster(m, state.tick)
@@ -1021,7 +1077,7 @@ object GameEngine {
                         logState = appendLog(logState, "${p.name} destroys ${m.name}!$dropMsg")
                     } else {
                         monsters[hitIdx] = m.copy(hp = remHp)
-                        logState = appendLog(logState, "${p.name} blasts ${m.name} for ${p.power}.")
+                        logState = appendLog(logState, "${p.name} hits ${m.name} for ${p.power}.")
                     }
                 } else {
                     surviving.add(p.copy(x = nx, y = ny, rangeRemaining = p.rangeRemaining - 1))
@@ -1042,7 +1098,14 @@ object GameEngine {
                         champs = champs.toMutableList().apply { this[targetIdx] = updatedC }
                         val poisonNote = if (p.isPoisonous) " (Poisoned!)" else ""
                         logState = appendLog(
-                            emitSound(logState, SoundEvent.HURT),
+                            emitSound(
+                                logState.copy(
+                                    lastDamageText = if (p.isPoisonous) "-$dmg PSN" else "-$dmg",
+                                    lastDamageTick = state.tick,
+                                    lastDamageHostile = true
+                                ),
+                                SoundEvent.HURT
+                            ),
                             "${p.name} hits ${c.name} for $dmg!$poisonNote"
                         )
                     }
@@ -1109,7 +1172,14 @@ object GameEngine {
                                 if (woundPart != null && woundPart !in c.wounds) append(" [Wound: ${woundPart.name}]")
                             }
                             logState = appendLog(
-                                emitSound(logState, SoundEvent.HURT),
+                                emitSound(
+                                    logState.copy(
+                                        lastDamageText = if (inflictedPoison) "-$mitigated PSN" else "-$mitigated",
+                                        lastDamageTick = state.tick,
+                                        lastDamageHostile = true
+                                    ),
+                                    SoundEvent.HURT
+                                ),
                                 "${m.name} strikes ${c.name} for $mitigated!$statusNote"
                             )
                         }
