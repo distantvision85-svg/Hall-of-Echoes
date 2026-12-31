@@ -8,6 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -485,6 +489,45 @@ fun DungeonViewport(
                 .padding(horizontal = 8.dp, vertical = 3.dp)
         )
 
+        // Boss Health & Phase Bar when The Echo Warden is nearby
+        val activeBoss = GameEngine.activeBossNearParty(state)
+        if (activeBoss != null) {
+            val isPhase2 = activeBoss.bossPhase >= 2
+            val hpFrac = (activeBoss.hp.toFloat() / activeBoss.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+            val barAccent = if (isPhase2) tokens.danger else tokens.accentPrimary
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 34.dp, start = 20.dp, end = 20.dp)
+                    .fillMaxWidth(0.76f)
+                    .background(tokens.modalBackdrop, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "${activeBoss.name.uppercase()} · ${if (isPhase2) "PHASE II" else "PHASE I"} (${activeBoss.hp}/${activeBoss.maxHp})",
+                    color = barAccent,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .background(tokens.surfaceBg, RoundedCornerShape(3.dp))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(hpFrac)
+                            .fillMaxHeight()
+                            .background(barAccent, RoundedCornerShape(3.dp))
+                    )
+                }
+            }
+        }
+
         // Floating real-time combat hit / damage popup
         val dmgAge = state.tick - state.lastDamageTick
         if (state.lastDamageText.isNotBlank() && dmgAge in 0L..7L) {
@@ -685,6 +728,35 @@ private fun DrawScope.drawCenterTile(
                 )
                 drawCircle(biome.torchGlow.copy(alpha = shade), radius = 6.5f, center = Offset(tx, ty - 4f))
                 drawCircle(tokens.textPrimary.copy(alpha = shade), radius = 3f, center = Offset(tx, ty - 5f))
+            }
+            if (!tile.wallInscription.isNullOrBlank()) {
+                val pw = width * 0.52f
+                val ph = height * 0.24f
+                val px = left + (width - pw) * 0.5f
+                val py = top + height * 0.34f
+                drawRoundRect(
+                    color = biome.mortar.copy(alpha = 0.92f * shade),
+                    topLeft = Offset(px, py),
+                    size = Size(pw, ph),
+                    cornerRadius = CornerRadius(4f, 4f)
+                )
+                drawRoundRect(
+                    color = tokens.bronzeTrim.copy(alpha = 0.85f * shade),
+                    topLeft = Offset(px, py),
+                    size = Size(pw, ph),
+                    cornerRadius = CornerRadius(4f, 4f),
+                    style = Stroke(width = 2.2f)
+                )
+                for (row in 0 until 3) {
+                    val ly = py + ph * (0.28f + row * 0.22f)
+                    val inset = if (row == 2) pw * 0.22f else pw * 0.14f
+                    drawLine(
+                        color = tokens.accentPrimary.copy(alpha = 0.72f * shade),
+                        start = Offset(px + inset, ly),
+                        end = Offset(px + pw - inset, ly),
+                        strokeWidth = 2f
+                    )
+                }
             }
             if (hasWallSwitch) {
                 val sx = left + width * 0.72f

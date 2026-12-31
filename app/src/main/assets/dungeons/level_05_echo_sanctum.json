@@ -17,7 +17,8 @@
     {
       "x": 2,
       "y": 0,
-      "type": "WALL"
+      "type": "WALL",
+      "wallInscription": "THE ECHO SANCTUM \u2014 SHATTER THE WARDEN TO CLAIM THE CROWN"
     },
     {
       "x": 3,

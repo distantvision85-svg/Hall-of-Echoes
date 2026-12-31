@@ -94,7 +94,8 @@ data class DungeonTile(
     val teleportDestX: Int? = null,
     val teleportDestY: Int? = null,
     val teleportDestLevel: Int? = null,
-    val hasTorchSconce: Boolean = false
+    val hasTorchSconce: Boolean = false,
+    val wallInscription: String? = null
 ) {
     fun isPassable(): Boolean = when (type) {
         TileType.WALL, TileType.MIRROR, TileType.FOUNTAIN, TileType.ALTAR -> false
@@ -406,7 +407,8 @@ data class Monster(
     val attackDamage: Int,
     val moveCooldownTicks: Int = 0,
     val baseMoveInterval: Int = 8,
-    val rangedAttackCooldownTicks: Int = 0
+    val rangedAttackCooldownTicks: Int = 0,
+    val bossPhase: Int = 1
 )
 
 @Serializable
@@ -502,6 +504,8 @@ data class GameState(
     val lastDamageText: String = "",
     val lastDamageTick: Long = -100L,
     val lastDamageHostile: Boolean = false,
+    val monstersSlain: Int = 0,
+    val discoveredInscriptions: Set<String> = emptySet(),
     val messageLog: List<String> = listOf("You awaken in the Hall of Echoes.")
 ) {
     val currentLevel: DungeonLevel get() = levels[currentLevelIndex]

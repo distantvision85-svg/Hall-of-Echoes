@@ -238,6 +238,19 @@ object GameEngine {
         return state.currentLevel.tileAt(fx, fy).type == TileType.ALTAR
     }
 
+    fun facingInscription(state: GameState): String? {
+        val fx = state.partyX + state.partyFacing.dx
+        val fy = state.partyY + state.partyFacing.dy
+        val tile = state.currentLevel.tileAt(fx, fy)
+        return if (tile.type == TileType.WALL && !tile.wallInscription.isNullOrBlank()) tile.wallInscription else null
+    }
+
+    fun activeBossNearParty(state: GameState): Monster? =
+        state.currentLevel.monsters.firstOrNull { m ->
+            m.kind == "warden" && m.hp > 0 &&
+                (abs(m.x - state.partyX) + abs(m.y - state.partyY)) <= 5
+        }
+
     fun revealAroundParty(state: GameState): GameState {
         val lvlIdx = state.currentLevelIndex
         val currentSet = state.visitedTiles[lvlIdx].orEmpty().toMutableSet()
@@ -450,6 +463,13 @@ object GameEngine {
                 }
             }
             return appendLog(emitSound(triggerActuator(state, switch), SoundEvent.SWITCH), "Click! Mechanism activated.")
+        }
+
+        val inscription = facingInscription(state)
+        if (inscription != null) {
+            val plaqueKey = "${state.currentLevelIndex}:$frontX,$frontY"
+            val nextState = state.copy(discoveredInscriptions = state.discoveredInscriptions + plaqueKey)
+            return appendLog(emitSound(nextState, SoundEvent.SWITCH), "Carved Stone: \"$inscription\"")
         }
 
         return pickupFloorItem(state)
@@ -884,43 +904,53 @@ object GameEngine {
         )
         val finalChamps = next.champions.toMutableList().apply { this[championIndex] = luckAdjustedChamp }
 
-        val newHp = (monster.hp - rawDamage).coerceAtLeast(0)
+        val (damagedMonster, triggeredPhase2) = applyDamageToMonster(monster, rawDamage)
         val updatedMonsters = level.monsters.toMutableList()
         val updatedFloorItems = level.floorItems.toMutableList()
         var lootNote = ""
-        if (newHp == 0) {
+        var slainInc = 0
+        if (damagedMonster == null) {
             updatedMonsters.removeAt(targetIdx)
+            slainInc = 1
             val dropped = lootForDefeatedMonster(monster, next.tick)
             if (dropped != null) {
                 updatedFloorItems.add(FloorItem(dropped, x = monster.x, y = monster.y, subTile = monster.subTile))
                 lootNote = " Drops ${dropped.name}."
             }
         } else {
-            updatedMonsters[targetIdx] = monster.copy(hp = newHp)
+            updatedMonsters[targetIdx] = damagedMonster
         }
         val newLevels = next.levels.toMutableList().apply {
             this[next.currentLevelIndex] = level.copy(monsters = updatedMonsters, floorItems = updatedFloorItems)
         }
         val critTag = if (luckyStrike) " [Lucky]" else ""
-        val msg = if (newHp == 0) {
+        val msg = if (damagedMonster == null) {
             "${champ.name} slays ${monster.name} with ${action.label} ($rawDamage dmg)$critTag!$lootNote"
         } else {
             "${champ.name}'s ${action.label} hits ${monster.name} for $rawDamage$critTag."
         }
         val popupText = if (luckyStrike) "-$rawDamage CRIT!" else "-$rawDamage"
-        return appendLog(
+        var outState = appendLog(
             emitSound(
                 next.copy(
                     champions = finalChamps,
                     levels = newLevels,
                     lastDamageText = popupText,
                     lastDamageTick = next.tick,
-                    lastDamageHostile = false
+                    lastDamageHostile = false,
+                    monstersSlain = next.monstersSlain + slainInc
                 ),
                 SoundEvent.ATTACK
             ),
             msg
         )
+        if (triggeredPhase2) {
+            outState = appendLog(
+                emitSound(outState, SoundEvent.SPELL),
+                "${monster.name} shatters its seal — Phase II: Echo Resonance!"
+            )
+        }
+        return outState
     }
 
     private fun setSlot(champ: Champion, slot: EquipmentSlot, item: Item?): Champion = when (slot) {
@@ -1025,6 +1055,21 @@ object GameEngine {
         else -> if (y1 >= y0) Direction.SOUTH else Direction.NORTH
     }
 
+    private fun applyDamageToMonster(monster: Monster, damage: Int): Pair<Monster?, Boolean> {
+        val newHp = (monster.hp - damage).coerceAtLeast(0)
+        if (newHp == 0) return null to false
+        if (monster.kind == "warden" && monster.bossPhase < 2 && newHp * 2 <= monster.maxHp) {
+            return monster.copy(
+                hp = newHp,
+                bossPhase = 2,
+                attackDamage = monster.attackDamage + 5,
+                baseMoveInterval = (monster.baseMoveInterval - 2).coerceAtLeast(4),
+                rangedAttackCooldownTicks = 0
+            ) to true
+        }
+        return monster.copy(hp = newHp) to false
+    }
+
     private fun lootForDefeatedMonster(monster: Monster, tick: Long): Item? = when (monster.kind) {
         "sentinel" -> Item("food_ration_${monster.id}_$tick", "Iron Rations", ItemCategory.FOOD, 0.5f, nutrition = 240)
         "crawler" -> Item("flask_drop_${monster.id}_$tick", "Empty Flask", ItemCategory.FLASK, 0.2f)
@@ -1043,13 +1088,14 @@ object GameEngine {
         val surviving = mutableListOf<Projectile>()
         var logState = state
         var wokeUp = false
+        var slainCount = 0
 
         for (p in state.projectiles) {
             if (p.fromParty) {
                 val sameTileHitIdx = monsters.indexOfFirst { it.x == p.x && it.y == p.y && it.hp > 0 }
                 if (sameTileHitIdx >= 0) {
                     val m = monsters[sameTileHitIdx]
-                    val remHp = (m.hp - p.power).coerceAtLeast(0)
+                    val (damagedM, triggeredPhase2) = applyDamageToMonster(m, p.power)
                     p.carriedItem?.let { item ->
                         floorItems.add(FloorItem(item, x = p.x, y = p.y, subTile = m.subTile))
                     }
@@ -1058,8 +1104,9 @@ object GameEngine {
                         lastDamageTick = state.tick,
                         lastDamageHostile = false
                     )
-                    if (remHp == 0) {
+                    if (damagedM == null) {
                         monsters.removeAt(sameTileHitIdx)
+                        slainCount++
                         val dropped = lootForDefeatedMonster(m, state.tick)
                         val dropMsg = if (dropped != null) {
                             floorItems.add(FloorItem(dropped, x = m.x, y = m.y, subTile = m.subTile))
@@ -1067,8 +1114,14 @@ object GameEngine {
                         } else ""
                         logState = appendLog(logState, "${p.name} destroys ${m.name}!$dropMsg")
                     } else {
-                        monsters[sameTileHitIdx] = m.copy(hp = remHp)
+                        monsters[sameTileHitIdx] = damagedM
                         logState = appendLog(logState, "${p.name} hits ${m.name} for ${p.power}.")
+                        if (triggeredPhase2) {
+                            logState = appendLog(
+                                emitSound(logState, SoundEvent.SPELL),
+                                "${m.name} shatters its seal — Phase II: Echo Resonance!"
+                            )
+                        }
                     }
                     continue
                 }
@@ -1086,7 +1139,7 @@ object GameEngine {
                 val hitIdx = monsters.indexOfFirst { it.x == nx && it.y == ny && it.hp > 0 }
                 if (hitIdx >= 0) {
                     val m = monsters[hitIdx]
-                    val remHp = (m.hp - p.power).coerceAtLeast(0)
+                    val (damagedM, triggeredPhase2) = applyDamageToMonster(m, p.power)
                     p.carriedItem?.let { item ->
                         floorItems.add(FloorItem(item, x = nx, y = ny, subTile = m.subTile))
                     }
@@ -1095,8 +1148,9 @@ object GameEngine {
                         lastDamageTick = state.tick,
                         lastDamageHostile = false
                     )
-                    if (remHp == 0) {
+                    if (damagedM == null) {
                         monsters.removeAt(hitIdx)
+                        slainCount++
                         val dropped = lootForDefeatedMonster(m, state.tick)
                         val dropMsg = if (dropped != null) {
                             floorItems.add(FloorItem(dropped, x = m.x, y = m.y, subTile = m.subTile))
@@ -1104,8 +1158,14 @@ object GameEngine {
                         } else ""
                         logState = appendLog(logState, "${p.name} destroys ${m.name}!$dropMsg")
                     } else {
-                        monsters[hitIdx] = m.copy(hp = remHp)
+                        monsters[hitIdx] = damagedM
                         logState = appendLog(logState, "${p.name} hits ${m.name} for ${p.power}.")
+                        if (triggeredPhase2) {
+                            logState = appendLog(
+                                emitSound(logState, SoundEvent.SPELL),
+                                "${m.name} shatters its seal — Phase II: Echo Resonance!"
+                            )
+                        }
                     }
                 } else {
                     surviving.add(p.copy(x = nx, y = ny, rangeRemaining = p.rangeRemaining - 1))
@@ -1150,6 +1210,7 @@ object GameEngine {
             champions = champs,
             levels = newLevels,
             projectiles = surviving,
+            monstersSlain = logState.monstersSlain + slainCount,
             isSleeping = if (wokeUp) false else logState.isSleeping
         )
     }
@@ -1223,9 +1284,19 @@ object GameEngine {
                     hasClearLineOfSight(level, m.x, m.y, state.partyX, state.partyY)
                 ) {
                     val dir = directionToward(m.x, m.y, state.partyX, state.partyY)
-                    val isPoison = m.kind == "wraith"
-                    val boltName = if (isPoison) "Shadow Venom" else "Echo Bolt"
-                    val boltPower = if (m.kind == "warden") m.attackDamage + 4 else m.attackDamage
+                    val enragedWarden = m.kind == "warden" && m.bossPhase >= 2
+                    val isPoison = m.kind == "wraith" || enragedWarden
+                    val boltName = when {
+                        enragedWarden -> "Resonance Volley"
+                        m.kind == "warden" -> "Echo Bolt"
+                        else -> "Shadow Venom"
+                    }
+                    val boltPower = when {
+                        enragedWarden -> m.attackDamage + 6
+                        m.kind == "warden" -> m.attackDamage + 4
+                        else -> m.attackDamage
+                    }
+                    val nextRangedInterval = if (enragedWarden) m.baseMoveInterval else m.baseMoveInterval * 2
                     spawnedProjectiles.add(
                         Projectile(
                             id = "eproj_${m.id}_${state.tick}",
@@ -1244,7 +1315,7 @@ object GameEngine {
                     m.copy(
                         facing = dir,
                         moveCooldownTicks = m.baseMoveInterval,
-                        rangedAttackCooldownTicks = m.baseMoveInterval * 2
+                        rangedAttackCooldownTicks = nextRangedInterval
                     )
                 } else if (dist in 2..6) {
                     val dx = (state.partyX - m.x).coerceIn(-1, 1)

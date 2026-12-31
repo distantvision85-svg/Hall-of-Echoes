@@ -39,7 +39,8 @@
     {
       "x": 6,
       "y": 0,
-      "type": "WALL"
+      "type": "WALL",
+      "wallInscription": "HALL OF ECHOES \u2014 SEEK FOUR CHAMPIONS IN THE MIRRORS"
     },
     {
       "x": 7,
@@ -54,7 +55,8 @@
     {
       "x": 9,
       "y": 0,
-      "type": "WALL"
+      "type": "WALL",
+      "wallInscription": "CAST LUM FOR TORCHLIGHT \u00b7 VI AT THE ALTAR REVIVES THE FALLEN"
     },
     {
       "x": 10,

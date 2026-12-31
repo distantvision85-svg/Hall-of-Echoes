@@ -71,6 +71,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     var showHallOfChampions by remember { mutableStateOf(false) }
     var pendingMirror by remember { mutableStateOf<ChampionMirror?>(null) }
     var inspectedChampIndex by remember { mutableStateOf<Int?>(null) }
+    var victoryDismissed by remember(state.hasWon) { mutableStateOf(false) }
 
     val activeIdx = state.activeCasterIndex.coerceIn(0, state.champions.lastIndex.coerceAtLeast(0))
     val activeChamp = state.champions.getOrNull(activeIdx)
@@ -155,6 +156,17 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
 
     if (showAutomap) {
         AutomapDialog(state = state, onDismiss = { showAutomap = false })
+    }
+
+    if (state.hasWon && !victoryDismissed) {
+        VictoryDialog(
+            state = state,
+            onContinueExploring = { victoryDismissed = true },
+            onReturnToTitle = {
+                victoryDismissed = true
+                onReturnToTitle()
+            }
+        )
     }
 
     if (showSaveSlots) {
@@ -263,6 +275,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     val mirrorAhead = GameEngine.facingMirror(state)
     val fountainAhead = GameEngine.facingFountain(state)
     val altarAhead = GameEngine.facingAltar(state)
+    val inscriptionAhead = GameEngine.facingInscription(state)
     val feetLoot = GameEngine.floorItemsAtParty(state)
     val cobbleBmp = art.uiSprite("cobble_tile")
     val runeStoneBmp = art.uiSprite("runestone_tile")
@@ -431,6 +444,12 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                         maxLines = 1
                     )
                 }
+                inscriptionAhead != null -> FilledTonalButton(
+                    onClick = { viewModel.interact() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(touchH)
+                ) { Text("Read Carved Stone Plaque", maxLines = 1) }
                 feetLoot.isNotEmpty() -> {
                     val firstLoot = feetLoot.first().item
                     val extra = if (feetLoot.size > 1) " (+${feetLoot.size - 1})" else ""
@@ -448,12 +467,13 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                         .height(touchH)
                 ) { Text("Hall of Champions (24) — Recruit Party (${state.champions.size}/4)", maxLines = 1) }
                 state.hasWon -> Card(
+                    onClick = { victoryDismissed = false },
                     colors = CardDefaults.cardColors(containerColor = tokens.elevatedSurfaceBg),
                     border = BorderStroke(1.dp, tokens.accentPrimary),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        "VICTORY — Crown of Echoes Claimed!",
+                        "VICTORY — Crown of Echoes Claimed! (Tap for Summary)",
                         color = tokens.accentPrimary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,

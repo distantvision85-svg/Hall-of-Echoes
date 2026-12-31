@@ -17,7 +17,8 @@
     {
       "x": 2,
       "y": 0,
-      "type": "WALL"
+      "type": "WALL",
+      "wallInscription": "THE SUNKEN AQUEDUCT \u2014 BEWARE VENOM IN THE SHADOWS"
     },
     {
       "x": 3,

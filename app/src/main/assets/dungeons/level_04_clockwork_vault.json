@@ -17,7 +17,8 @@
     {
       "x": 2,
       "y": 0,
-      "type": "WALL"
+      "type": "WALL",
+      "wallInscription": "THE CLOCKWORK VAULT \u2014 IRON SENTINELS YIELD TO RUNES AND STEEL"
     },
     {
       "x": 3,

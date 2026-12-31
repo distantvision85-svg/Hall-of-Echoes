@@ -17,7 +17,8 @@
     {
       "x": 2,
       "y": 0,
-      "type": "WALL"
+      "type": "WALL",
+      "wallInscription": "THE WHISPERING CRYPTS \u2014 FIRE AND DISRUPT CLEANSE THE UNDEAD"
     },
     {
       "x": 3,
