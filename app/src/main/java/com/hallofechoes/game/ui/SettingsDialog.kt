@@ -24,7 +24,10 @@ fun SettingsDialog(
     isMuted: Boolean,
     isSleeping: Boolean,
     activeCheatCount: Int,
+    codexDiscovered: Int = 0,
+    codexTotal: Int = 0,
     onOpenAutomap: () -> Unit,
+    onOpenCodex: () -> Unit = {},
     onToggleMute: () -> Unit,
     onToggleSleep: () -> Unit,
     onOpenSaves: () -> Unit,
@@ -137,6 +140,21 @@ fun SettingsDialog(
                         }
                     )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CobbleUtilityTile(
+                        title = "ECHOES CODEX",
+                        subtitle = if (codexTotal > 0) "$codexDiscovered/$codexTotal plaques read" else "Lore journal",
+                        cobble = cobble,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            onDismiss()
+                            onOpenCodex()
+                        }
+                    )
+                }
 
                 // Semi-hidden Arcane Cheat Seal (tap 5x to reveal Forbidden Echoes button)
                 if (sealUnlocked) {
@@ -161,7 +179,7 @@ fun SettingsDialog(
                 } else {
                     val remaining = (5 - sealTapCount).coerceAtLeast(1)
                     val sealHint = if (sealTapCount == 0) {
-                        "Hall of Echoes v1.3.3 · Arcane Seal"
+                        "Hall of Echoes v1.8.0 · Arcane Seal"
                     } else {
                         "Arcane Seal stirs… ($remaining more)"
                     }

@@ -67,6 +67,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     var showCheatMenu by remember { mutableStateOf(false) }
     var showSpellbook by remember { mutableStateOf(false) }
     var showAutomap by remember { mutableStateOf(false) }
+    var showCodex by remember { mutableStateOf(false) }
     var showSaveSlots by remember { mutableStateOf(false) }
     var showHallOfChampions by remember { mutableStateOf(false) }
     var pendingMirror by remember { mutableStateOf<ChampionMirror?>(null) }
@@ -122,11 +123,15 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     }
 
     if (showSettings) {
+        val codexPlaques = GameEngine.allLorePlaques(state)
         SettingsDialog(
             isMuted = isMuted,
             isSleeping = state.isSleeping,
             activeCheatCount = state.cheats.activeCount,
+            codexDiscovered = codexPlaques.count { it.discovered },
+            codexTotal = codexPlaques.size,
             onOpenAutomap = { showAutomap = true },
+            onOpenCodex = { showCodex = true },
             onToggleMute = { viewModel.toggleMute() },
             onToggleSleep = { viewModel.toggleSleep() },
             onOpenSaves = { showSaveSlots = true },
@@ -156,6 +161,10 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
 
     if (showAutomap) {
         AutomapDialog(state = state, onDismiss = { showAutomap = false })
+    }
+
+    if (showCodex) {
+        LoreCodexDialog(state = state, onDismiss = { showCodex = false })
     }
 
     if (state.hasWon && !victoryDismissed) {

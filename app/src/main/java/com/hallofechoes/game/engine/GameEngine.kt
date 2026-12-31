@@ -245,6 +245,38 @@ object GameEngine {
         return if (tile.type == TileType.WALL && !tile.wallInscription.isNullOrBlank()) tile.wallInscription else null
     }
 
+    data class LorePlaqueEntry(
+        val levelIndex: Int,
+        val levelName: String,
+        val x: Int,
+        val y: Int,
+        val text: String,
+        val discovered: Boolean
+    )
+
+    fun allLorePlaques(state: GameState): List<LorePlaqueEntry> =
+        state.levels.flatMap { level ->
+            level.tiles
+                .filter { it.type == TileType.WALL && !it.wallInscription.isNullOrBlank() }
+                .map { tile ->
+                    val key = "${level.levelIndex}:${tile.x},${tile.y}"
+                    LorePlaqueEntry(
+                        levelIndex = level.levelIndex,
+                        levelName = level.name,
+                        x = tile.x,
+                        y = tile.y,
+                        text = tile.wallInscription!!,
+                        discovered = key in state.discoveredInscriptions
+                    )
+                }
+        }
+
+    fun hasPressurePlateAt(level: DungeonLevel, x: Int, y: Int): Boolean =
+        level.actuators.any {
+            it.x == x && it.y == y &&
+                (it.trigger == ActuatorTrigger.PARTY_STEP || it.trigger == ActuatorTrigger.ITEM_WEIGHT)
+        }
+
     fun activeBossNearParty(state: GameState): Monster? =
         state.currentLevel.monsters.firstOrNull { m ->
             m.kind == "warden" && m.hp > 0 &&

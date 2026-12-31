@@ -308,6 +308,34 @@ fun DungeonViewport(
                     isKeyhole = isKeyhole
                 )
 
+                // Recessed stone pressure plates (PARTY_STEP / ITEM_WEIGHT triggers)
+                if (centerTile.type == TileType.FLOOR && GameEngine.hasPressurePlateAt(level, cx, cy)) {
+                    val plateW = (w - insetX * 2f) * 0.42f
+                    val plateH = (16f - depth * 3.2f).coerceAtLeast(6f)
+                    val plateX = (w - plateW) * 0.5f
+                    val plateY = h - insetY - plateH * 1.45f
+                    val revealGlow = state.cheats.revealSecrets || state.trueSightTicks > 0
+                    drawRoundRect(
+                        color = biome.mortar.copy(alpha = 0.88f * shade),
+                        topLeft = Offset(plateX - 2f, plateY - 1.5f),
+                        size = Size(plateW + 4f, plateH + 3f),
+                        cornerRadius = CornerRadius(4f, 4f)
+                    )
+                    drawRoundRect(
+                        color = lerp(biome.fogTint, biome.wallSecondary, shade * 0.9f),
+                        topLeft = Offset(plateX, plateY),
+                        size = Size(plateW, plateH),
+                        cornerRadius = CornerRadius(3f, 3f)
+                    )
+                    drawRoundRect(
+                        color = (if (revealGlow) tokens.accentSecondary else tokens.bronzeTrim).copy(alpha = (if (revealGlow) 0.92f else 0.65f) * shade),
+                        topLeft = Offset(plateX, plateY),
+                        size = Size(plateW, plateH),
+                        cornerRadius = CornerRadius(3f, 3f),
+                        style = Stroke(width = if (revealGlow) 2.2f else 1.4f)
+                    )
+                }
+
                 // Floor items at depth 3..1 with painted WebP icons (or procedural fallback)
                 val floorItemsHere = level.floorItems.filter { it.x == cx && it.y == cy }
                 floorItemsHere.forEachIndexed { idx, fi ->
