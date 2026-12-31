@@ -35,6 +35,31 @@ object GameEngine {
         item.preferredSlot != null ||
             item.category in setOf(ItemCategory.WEAPON, ItemCategory.ARMOR, ItemCategory.TORCH)
 
+    /** Classic Dungeon Master weapon-bound action palette (up to 3 contextual actions per weapon). */
+    fun availableActions(champion: Champion): List<CombatAction> {
+        val wpn = champion.rightHand ?: return listOf(CombatAction.PUNCH, CombatAction.KICK, CombatAction.WAR_CRY)
+        val id = wpn.id.lowercase()
+        val name = wpn.name.lowercase()
+        return when {
+            id.contains("blade") || id.contains("falchion") || name.contains("runeblade") || name.contains("vorpal") ->
+                listOf(CombatAction.SWING, CombatAction.THRUST, CombatAction.DISRUPT)
+            id.contains("dirk") || id.contains("dagger") || name.contains("dagger") || name.contains("stiletto") ->
+                listOf(CombatAction.STAB, CombatAction.THROW, CombatAction.PARRY)
+            id.contains("bow") || name.contains("bow") || name.contains("sling") ->
+                listOf(CombatAction.SHOOT, CombatAction.THROW, CombatAction.PARRY)
+            id.contains("staff") || id.contains("sceptre") || id.contains("wand") || name.contains("staff") || name.contains("wand") ->
+                listOf(CombatAction.LIGHT, CombatAction.HEAL, CombatAction.FREEZE_LIFE)
+            id.contains("axe") || id.contains("hammer") || id.contains("cleaver") || id.contains("mace") ->
+                listOf(CombatAction.SWING, CombatAction.CHOP, CombatAction.PARRY)
+            id.contains("spear") || id.contains("halberd") ->
+                listOf(CombatAction.THRUST, CombatAction.SWING, CombatAction.PARRY)
+            wpn.category == ItemCategory.TORCH ->
+                listOf(CombatAction.SWING, CombatAction.LIGHT, CombatAction.PARRY)
+            else ->
+                listOf(CombatAction.SWING, CombatAction.THRUST, CombatAction.PARRY)
+        }
+    }
+
     fun equipFromBackpack(state: GameState, champIndex: Int, backpackIndex: Int): GameState {
         val champ = state.champions.getOrNull(champIndex) ?: return state
         val item = champ.backpack.getOrNull(backpackIndex) ?: return state
@@ -118,19 +143,37 @@ object GameEngine {
         )
     }
 
-    fun recruitMirrorChampion(state: GameState, mirrorId: String): GameState {
+    fun recruitMirrorChampion(state: GameState, mirrorId: String, reincarnate: Boolean = false): GameState {
         if (state.champions.size >= MAX_PARTY_SIZE) {
             return appendLog(state, "Your party is already full (4 champions).")
         }
         val level = state.currentLevel
         val mirror = level.mirrors.firstOrNull { it.id == mirrorId && !it.recruited } ?: return state
+        val recruit = if (reincarnate) ChampionRoster.applyReincarnation(mirror.champion) else mirror.champion
         val updatedMirrors = level.mirrors.map { if (it.id == mirrorId) it.copy(recruited = true) else it }
         val newLevels = state.levels.toMutableList().apply {
             this[state.currentLevelIndex] = level.copy(mirrors = updatedMirrors)
         }
+        val modeLabel = if (reincarnate) "reincarnated" else "resurrected"
         return appendLog(
-            state.copy(champions = state.champions + mirror.champion, levels = newLevels),
-            "${mirror.champion.name} (${mirror.champion.title}) joins the party!"
+            emitSound(state.copy(champions = state.champions + recruit, levels = newLevels), SoundEvent.SPELL),
+            "${recruit.name} (${recruit.title}) is $modeLabel into the party!"
+        )
+    }
+
+    fun recruitRosterChampion(state: GameState, championId: String, reincarnate: Boolean = false): GameState {
+        if (state.champions.size >= MAX_PARTY_SIZE) {
+            return appendLog(state, "Your party is already full (4 champions).")
+        }
+        val base = ChampionRoster.byId(championId) ?: return state
+        if (state.champions.any { it.name.equals(base.name, ignoreCase = true) }) {
+            return appendLog(state, "${base.name} is already in your party.")
+        }
+        val recruit = if (reincarnate) ChampionRoster.applyReincarnation(base) else base
+        val modeLabel = if (reincarnate) "reincarnated" else "resurrected"
+        return appendLog(
+            emitSound(state.copy(champions = state.champions + recruit), SoundEvent.SPELL),
+            "${recruit.name} (${recruit.title}) is $modeLabel from the Hall of Champions!"
         )
     }
 
@@ -301,7 +344,7 @@ object GameEngine {
 
         val mirror = facingMirror(state)
         if (mirror != null) {
-            return recruitMirrorChampion(state, mirror.id)
+            return recruitMirrorChampion(state, mirror.id, reincarnate = false)
         }
 
         if (facingFountain(state)) {
@@ -395,6 +438,16 @@ object GameEngine {
     fun queueAndCastSpell(state: GameState, powerRune: String, sequence: List<String>): GameState =
         castQueuedSpell(queueSpellRunes(state, powerRune, sequence))
 
+    private fun hiddenSkillForSpell(spell: SpellRecipe): HiddenSkill = when (spell.effect) {
+        SpellEffect.LIGHT, SpellEffect.FIREBALL, SpellEffect.FIRE_SHIELD -> HiddenSkill.FIRE
+        SpellEffect.LIGHTNING_BOLT, SpellEffect.DISPEL_SHADOW, SpellEffect.TRUE_SIGHT -> HiddenSkill.AIR
+        SpellEffect.OPEN_DOOR, SpellEffect.TELEKINESIS -> HiddenSkill.EARTH
+        SpellEffect.POISON_BOLT, SpellEffect.FREEZE_FOES -> HiddenSkill.WATER
+        SpellEffect.BREW_HEALTH_POTION, SpellEffect.BREW_CURE_POTION, SpellEffect.PARTY_HEAL -> HiddenSkill.HEAL
+        SpellEffect.BREW_STAMINA_POTION, SpellEffect.BREW_MANA_POTION -> HiddenSkill.IDENTIFY
+        SpellEffect.PARTY_SHIELD -> HiddenSkill.DEFEND
+    }
+
     fun castQueuedSpell(state: GameState): GameState {
         val casterIdx = state.activeCasterIndex.coerceIn(0, state.champions.lastIndex.coerceAtLeast(0))
         val caster = state.champions.getOrNull(casterIdx) ?: return state
@@ -416,11 +469,14 @@ object GameEngine {
             )
         }
 
-        val xpMult = if (state.cheats.boostedXp) 5L else 1L
-        var updatedCaster = caster.copy(
-            mana = (caster.mana - cost).coerceAtLeast(0),
-            skillXp = caster.skillXp + (spell.school to ((caster.skillXp[spell.school] ?: 0L) + 60L * power * xpMult))
-        )
+        var updatedCaster = caster
+            .copy(mana = (caster.mana - cost).coerceAtLeast(0))
+            .awardSkillXp(
+                hidden = hiddenSkillForSpell(spell),
+                baseXp = 60L * power,
+                inCombat = state.isInCombatXpWindow(),
+                boostedCheat = state.cheats.boostedXp
+            )
 
         if (spell.requiresEmptyFlask) {
             updatedCaster = consumeOneEmptyFlask(updatedCaster)
@@ -627,44 +683,129 @@ object GameEngine {
 
     fun meleeAttack(state: GameState, championIndex: Int): GameState {
         val champ = state.champions.getOrNull(championIndex) ?: return state
+        val defaultAction = availableActions(champ).firstOrNull() ?: CombatAction.SWING
+        return performCombatAction(state, championIndex, defaultAction)
+    }
+
+    fun performCombatAction(state: GameState, championIndex: Int, action: CombatAction): GameState {
+        val champ = state.champions.getOrNull(championIndex) ?: return state
         if (!champ.isAlive || (!state.cheats.rapidAttack && champ.actionCooldownTicks > 0)) return state
 
-        val fx = state.partyX + state.partyFacing.dx
-        val fy = state.partyY + state.partyFacing.dy
-        val level = state.currentLevel
+        val staminaCost = if (state.cheats.infiniteStamina) 0 else action.staminaCost
+        val cooldown = if (state.cheats.rapidAttack) 0 else action.cooldownTicks
+        val baseUpdated = champ
+            .copy(
+                actionCooldownTicks = cooldown,
+                stamina = (champ.stamina - staminaCost).coerceAtLeast(0)
+            )
+            .awardSkillXp(
+                hidden = action.hiddenSkill,
+                baseXp = action.baseXp,
+                inCombat = state.isInCombatXpWindow(),
+                boostedCheat = state.cheats.boostedXp
+            )
+        val champs = state.champions.toMutableList().apply { this[championIndex] = baseUpdated }
+        var next = state.copy(champions = champs, isSleeping = false)
+
+        // Utility & ranged weapon actions
+        when (action) {
+            CombatAction.LIGHT -> {
+                next = next.copy(magicalLightLevel = (next.magicalLightLevel + 2).coerceAtMost(6))
+                return appendLog(emitSound(next, SoundEvent.SPELL), "${champ.name} channels Light from their gear.")
+            }
+            CombatAction.HEAL -> {
+                val healed = next.champions.map { c ->
+                    if (c.isAlive) c.copy(hp = (c.hp + 10 + baseUpdated.skillLevel(SkillClass.PRIEST) * 2).coerceAtMost(c.maxHp)) else c
+                }
+                return appendLog(emitSound(next.copy(champions = healed), SoundEvent.SPELL), "${champ.name} mends the party.")
+            }
+            CombatAction.FREEZE_LIFE -> {
+                val level = next.currentLevel
+                val frozen = level.monsters.map { m ->
+                    if (abs(m.x - next.partyX) + abs(m.y - next.partyY) <= 4) m.copy(moveCooldownTicks = m.moveCooldownTicks + 14) else m
+                }
+                val newLevels = next.levels.toMutableList().apply { this[next.currentLevelIndex] = level.copy(monsters = frozen) }
+                return appendLog(emitSound(next.copy(levels = newLevels), SoundEvent.SPELL), "${champ.name} halts nearby foes in stasis!")
+            }
+            CombatAction.WAR_CRY -> {
+                val level = next.currentLevel
+                val stunned = level.monsters.map { m ->
+                    if (abs(m.x - next.partyX) + abs(m.y - next.partyY) <= 2) m.copy(moveCooldownTicks = m.moveCooldownTicks + 10) else m
+                }
+                val newLevels = next.levels.toMutableList().apply { this[next.currentLevelIndex] = level.copy(monsters = stunned) }
+                return appendLog(emitSound(next.copy(levels = newLevels), SoundEvent.ATTACK), "${champ.name} unleashes a fierce War Cry!")
+            }
+            CombatAction.THROW, CombatAction.SHOOT -> {
+                val weaponPower = champ.rightHand?.attackPower ?: 8
+                val power = ((weaponPower + champ.dexterity / 5 + baseUpdated.hiddenSkillLevel(action.hiddenSkill) * 3) * action.damageMultiplier).toInt().coerceAtLeast(5)
+                val proj = Projectile(
+                    id = "ranged_${next.tick}_$championIndex",
+                    name = "${champ.name}'s ${action.label}",
+                    x = next.partyX,
+                    y = next.partyY,
+                    subTile = SubTile.NE,
+                    direction = next.partyFacing,
+                    power = power,
+                    rangeRemaining = 6,
+                    fromParty = true
+                )
+                return appendLog(emitSound(next.copy(projectiles = next.projectiles + proj), SoundEvent.ATTACK), "${champ.name} uses ${action.label}!")
+            }
+            CombatAction.PARRY -> {
+                next = next.copy(
+                    partyShieldBonus = maxOf(next.partyShieldBonus, 4 + baseUpdated.hiddenSkillLevel(HiddenSkill.PARRY)),
+                    partyShieldTicks = maxOf(next.partyShieldTicks, 24)
+                )
+            }
+            else -> Unit
+        }
+
+        val fx = next.partyX + next.partyFacing.dx
+        val fy = next.partyY + next.partyFacing.dy
+        val level = next.currentLevel
         val targetIdx = level.monsters.indexOfFirst { it.x == fx && it.y == fy && it.hp > 0 }
-
-        val xpMult = if (state.cheats.boostedXp) 5L else 1L
-        val staminaCost = if (state.cheats.infiniteStamina) 0 else 8
-        val cooldown = if (state.cheats.rapidAttack) 0 else 6
-
-        val updatedChamp = champ.copy(
-            actionCooldownTicks = cooldown,
-            stamina = (champ.stamina - staminaCost).coerceAtLeast(0),
-            skillXp = champ.skillXp + (SkillClass.FIGHTER to ((champ.skillXp[SkillClass.FIGHTER] ?: 0L) + 45L * xpMult))
-        )
-        val champs = state.champions.toMutableList().apply { this[championIndex] = updatedChamp }
-
         if (targetIdx < 0) {
-            return appendLog(state.copy(champions = champs, isSleeping = false), "${champ.name} swings at the air.")
+            val parryNote = if (action == CombatAction.PARRY) " and raises guard." else " at the air."
+            return appendLog(next, "${champ.name} uses ${action.label}$parryNote")
         }
 
         val weaponBonus = champ.rightHand?.attackPower ?: 4
         val woundPenalty = if (BodyPart.HANDS in champ.wounds) 3 else 0
-        val damage = (weaponBonus + champ.strength / 6 + champ.skillLevel(SkillClass.FIGHTER) * 3 - woundPenalty).coerceAtLeast(2)
+        val subLvl = baseUpdated.hiddenSkillLevel(action.hiddenSkill)
+        val statFactor = if (action.hiddenSkill.parent == SkillClass.NINJA) champ.dexterity / 6 else champ.strength / 6
         val monster = level.monsters[targetIdx]
-        val newHp = (monster.hp - damage).coerceAtLeast(0)
+
+        // Hidden Luck nudge: high effectiveLuck triggers a +25% fortunate strike and decrements luck by 1
+        val luckyStrike = ((next.tick + championIndex * 7L) % 100L) < baseUpdated.effectiveLuck()
+        val luckMult = if (luckyStrike) 1.25f else 1.0f
+        val spectralBonus = if (action == CombatAction.DISRUPT && monster.kind == "wraith") 1.5f else 1.0f
+        val rawDamage = ((weaponBonus + statFactor + subLvl * 3 - woundPenalty) * action.damageMultiplier * luckMult * spectralBonus).toInt().coerceAtLeast(2)
+
+        val luckAdjustedChamp = baseUpdated.copy(
+            luck = (baseUpdated.luck + if (luckyStrike) -1 else 1).coerceIn(10, 90)
+        )
+        val finalChamps = next.champions.toMutableList().apply { this[championIndex] = luckAdjustedChamp }
+
+        val newHp = (monster.hp - rawDamage).coerceAtLeast(0)
         val updatedMonsters = level.monsters.toMutableList()
         if (newHp == 0) {
             updatedMonsters.removeAt(targetIdx)
         } else {
             updatedMonsters[targetIdx] = monster.copy(hp = newHp)
         }
-        val newLevels = state.levels.toMutableList().apply {
-            this[state.currentLevelIndex] = level.copy(monsters = updatedMonsters)
+        val newLevels = next.levels.toMutableList().apply {
+            this[next.currentLevelIndex] = level.copy(monsters = updatedMonsters)
         }
-        val msg = if (newHp == 0) "${champ.name} slays ${monster.name} ($damage dmg)!" else "${champ.name} hits ${monster.name} for $damage."
-        return appendLog(emitSound(state.copy(champions = champs, levels = newLevels, isSleeping = false), SoundEvent.ATTACK), msg)
+        val critTag = if (luckyStrike) " [Lucky]" else ""
+        val msg = if (newHp == 0) {
+            "${champ.name} slays ${monster.name} with ${action.label} ($rawDamage dmg)$critTag!"
+        } else {
+            "${champ.name}'s ${action.label} hits ${monster.name} for $rawDamage$critTag."
+        }
+        return appendLog(
+            emitSound(next.copy(champions = finalChamps, levels = newLevels), SoundEvent.ATTACK),
+            msg
+        )
     }
 
     private fun setSlot(champ: Champion, slot: EquipmentSlot, item: Item?): Champion = when (slot) {
@@ -780,6 +921,7 @@ object GameEngine {
         var champs = state.champions
         var logState = state
         var wokeUp = false
+        var monsterAttacked = false
         val wardBonus = if (state.partyShieldTicks > 0) state.partyShieldBonus else 0
 
         val updatedMonsters = level.monsters.map { m ->
@@ -792,10 +934,12 @@ object GameEngine {
                     if (targetIdx >= 0) {
                         val c = champs[targetIdx]
                         wokeUp = true
+                        monsterAttacked = true
                         if (state.cheats.godMode) {
                             logState = appendLog(logState, "${m.name} strikes ${c.name}, blocked by God Mode!")
                         } else {
-                            val totalArmor = c.totalDefense() + wardBonus
+                            val resistBonus = if (m.kind == "wraith" || m.kind == "warden") c.antiMagic / 14 else 0
+                            val totalArmor = c.totalDefense() + wardBonus + resistBonus
                             val mitigated = (m.attackDamage - totalArmor / 3).coerceAtLeast(1)
                             val updatedC = c.copy(hp = (c.hp - mitigated).coerceAtLeast(0))
                             champs = champs.toMutableList().apply { this[targetIdx] = updatedC }
@@ -828,6 +972,7 @@ object GameEngine {
         return logState.copy(
             champions = champs,
             levels = newLevels,
+            lastMonsterAttackTick = if (monsterAttacked) state.tick else logState.lastMonsterAttackTick,
             isSleeping = if (wokeUp) false else logState.isSleeping
         )
     }

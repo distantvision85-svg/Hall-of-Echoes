@@ -48,7 +48,8 @@ fun ChampionInventoryDialog(
                     )
                 }
                 Column {
-                    Text("${champion.name} — ${champion.title}", color = tokens.accentPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    val badge = if (champion.reincarnated) " [Reincarnated]" else ""
+                    Text("${champion.name} — ${champion.title}$badge", color = tokens.accentPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     val loadText = String.format("%.1f / %.1f kg%s", champion.totalLoadKg(), champion.maxCarryKg(), if (champion.isOverburdened()) " (HEAVY)" else "")
                     Text("DEF ${champion.totalDefense()}  •  Load $loadText", fontSize = 12.sp, color = tokens.textMuted)
                 }
@@ -63,7 +64,8 @@ fun ChampionInventoryDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("HP ${champion.hp}/${champion.maxHp}  •  STA ${champion.stamina}/${champion.maxStamina}  •  MP ${champion.mana}/${champion.maxMana}", color = tokens.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text("Food ${champion.food}/1024  •  Water ${champion.water}/1024", color = tokens.textMuted, fontSize = 12.sp)
+                Text("STR ${champion.strength}  •  DEX ${champion.dexterity}  •  WIS ${champion.wisdom}  •  VIT ${champion.vitality}", color = tokens.textPrimary, fontSize = 11.sp)
+                Text("Anti-Magic ${champion.antiMagic}  •  Anti-Fire ${champion.antiFire}  •  Food ${champion.food}/1024  •  Water ${champion.water}/1024", color = tokens.textMuted, fontSize = 11.sp)
 
                 if (champion.wounds.isNotEmpty()) {
                     Text(
@@ -76,9 +78,24 @@ fun ChampionInventoryDialog(
 
                 Text(
                     text = "Skills: FTR ${champion.skillLevel(SkillClass.FIGHTER)} • NIN ${champion.skillLevel(SkillClass.NINJA)} • PRI ${champion.skillLevel(SkillClass.PRIEST)} • WIZ ${champion.skillLevel(SkillClass.WIZARD)}",
-                    color = tokens.textMuted,
+                    color = tokens.accentSecondary,
                     fontSize = 12.sp
                 )
+
+                val topSubSkills = champion.hiddenSkillXp.entries
+                    .filter { it.value > 0L }
+                    .sortedByDescending { it.value }
+                    .take(4)
+                if (topSubSkills.isNotEmpty()) {
+                    val subText = topSubSkills.joinToString(" • ") { (skill, xp) ->
+                        "${skill.name.lowercase().replaceFirstChar { c -> c.uppercase() }} (${xp}xp)"
+                    }
+                    Text(
+                        text = "Specialties: $subText",
+                        color = tokens.textMuted,
+                        fontSize = 11.sp
+                    )
+                }
 
                 HorizontalDivider(color = tokens.borderColor)
                 Text("Equipped Gear", color = tokens.accentPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)

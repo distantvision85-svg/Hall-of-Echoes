@@ -70,6 +70,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun interact() = _state.update { GameEngine.interactAhead(it) }
     fun pickupFloorItem() = _state.update { GameEngine.pickupFloorItem(it) }
     fun attack(champIndex: Int) = _state.update { GameEngine.meleeAttack(it, champIndex) }
+    fun performCombatAction(champIndex: Int, action: CombatAction) =
+        _state.update { GameEngine.performCombatAction(it, champIndex, action) }
+    fun recruitRosterChampion(championId: String, reincarnate: Boolean) =
+        _state.update { GameEngine.recruitRosterChampion(it, championId, reincarnate) }
+    fun recruitMirrorChampion(mirrorId: String, reincarnate: Boolean) =
+        _state.update { GameEngine.recruitMirrorChampion(it, mirrorId, reincarnate) }
     fun tapRune(rune: String) = _state.update { GameEngine.selectRune(it, rune) }
     fun clearRunes() = _state.update { GameEngine.clearRunes(it) }
     fun castSpell() = _state.update { GameEngine.castQueuedSpell(it) }
@@ -182,31 +188,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val raw = app.assets.open(assetPath).bufferedReader().use { it.readText() }
             json.decodeFromString<DungeonLevel>(raw)
         }
-        val starterParty = listOf(
-            Champion(
-                id = "echo_1",
-                name = "Torin",
-                title = "Iron Vanguard",
-                hp = 90, maxHp = 90, stamina = 80, maxStamina = 80, mana = 12, maxMana = 12,
-                torsoArmor = Item("arm_leather", "Worn Jerkin", ItemCategory.ARMOR, 3.0f, defensePower = 6, preferredSlot = EquipmentSlot.TORSO),
-                rightHand = Item("wpn_mace", "Runed Mace", ItemCategory.WEAPON, 2.5f, attackPower = 13, preferredSlot = EquipmentSlot.RIGHT_HAND),
-                backpack = listOf(
-                    Item("food_bread", "Waybread", ItemCategory.FOOD, 0.4f, nutrition = 240),
-                    Item("water_skin", "Waterskin", ItemCategory.WATER, 0.6f, hydration = 300)
-                )
-            ),
-            Champion(
-                id = "echo_2",
-                name = "Lyra",
-                title = "Arcane Seer",
-                hp = 58, maxHp = 58, stamina = 65, maxStamina = 65, mana = 48, maxMana = 48,
-                leftHand = Item("torch_1", "Echo Torch", ItemCategory.TORCH, 1.0f, lightCharge = 100, preferredSlot = EquipmentSlot.LEFT_HAND),
-                backpack = listOf(
-                    Item("pot_heal", "Vitality Flask", ItemCategory.POTION, 0.5f, healAmount = 35),
-                    Item("flask_empty_1", "Empty Flask", ItemCategory.FLASK, 0.2f),
-                    Item("flask_empty_2", "Empty Flask", ItemCategory.FLASK, 0.2f)
-                )
-            )
+        val starterParty = listOfNotNull(
+            ChampionRoster.byId("echo_torin"),
+            ChampionRoster.byId("echo_lyra")
         )
         return GameEngine.revealAroundParty(
             GameState(

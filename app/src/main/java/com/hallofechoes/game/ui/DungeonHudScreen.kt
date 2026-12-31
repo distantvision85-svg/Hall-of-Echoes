@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hallofechoes.game.engine.ChampionMirror
 import com.hallofechoes.game.engine.GameEngine
 import com.hallofechoes.game.engine.RuneMagic
 import com.hallofechoes.game.engine.SoundEvent
@@ -40,10 +41,15 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     var showSpellbook by remember { mutableStateOf(false) }
     var showAutomap by remember { mutableStateOf(false) }
     var showSaveSlots by remember { mutableStateOf(false) }
+    var showHallOfChampions by remember { mutableStateOf(false) }
+    var pendingMirror by remember { mutableStateOf<ChampionMirror?>(null) }
     var inspectedChampIndex by remember { mutableStateOf<Int?>(null) }
 
     val activeIdx = state.activeCasterIndex.coerceIn(0, state.champions.lastIndex.coerceAtLeast(0))
     val activeChamp = state.champions.getOrNull(activeIdx)
+    val weaponActions = remember(activeChamp?.rightHand?.id, activeChamp?.rightHand?.name) {
+        activeChamp?.let { GameEngine.availableActions(it) } ?: emptyList()
+    }
 
     LaunchedEffect(state.soundSeq) {
         if (state.soundSeq > 0L) {
@@ -89,6 +95,53 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             onNewGame = { viewModel.startNewExpedition() },
             onDismiss = { showSaveSlots = false },
             onReturnToTitle = onReturnToTitle
+        )
+    }
+
+    if (showHallOfChampions) {
+        HallOfChampionsDialog(
+            currentParty = state.champions,
+            onRecruit = { champId, reincarnate ->
+                viewModel.recruitRosterChampion(champId, reincarnate)
+            },
+            onDismiss = { showHallOfChampions = false }
+        )
+    }
+
+    pendingMirror?.let { mirror ->
+        val mChamp = mirror.champion
+        AlertDialog(
+            onDismissRequest = { pendingMirror = null },
+            containerColor = tokens.modalCard,
+            title = {
+                Text(
+                    "Echo Mirror: ${mChamp.name}",
+                    color = tokens.accentPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${mChamp.title} — HP ${mChamp.maxHp} • STA ${mChamp.maxStamina} • MP ${mChamp.maxMana}", color = tokens.textPrimary, fontSize = 13.sp)
+                    Text("Resurrect keeps their starting skills. Reincarnate resets skills to 0 in exchange for +10 HP, +8 STA, and +4 to all attributes.", color = tokens.textMuted, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.recruitMirrorChampion(mirror.id, reincarnate = false)
+                    pendingMirror = null
+                }) {
+                    Text("Resurrect")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = {
+                    viewModel.recruitMirrorChampion(mirror.id, reincarnate = true)
+                    pendingMirror = null
+                }) {
+                    Text("Reincarnate")
+                }
+            }
         )
     }
 
@@ -239,13 +292,13 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             onInteract = { viewModel.interact() },
             modifier = Modifier
                 .weight(1f)
-                .heightIn(min = 180.dp)
+                .heightIn(min = 172.dp)
         )
 
         // 3. Single Prioritized Contextual Banner (48dp target, never crowds layout)
         when {
             mirrorAhead != null -> Button(
-                onClick = { viewModel.interact() },
+                onClick = { pendingMirror = mirrorAhead },
                 modifier = Modifier.fillMaxWidth().height(touchH)
             ) {
                 Text("Awaken Echo: ${mirrorAhead.champion.name} (${mirrorAhead.champion.title})", maxLines = 1)
@@ -265,6 +318,12 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 ) {
                     Text("Take: ${firstLoot.name}$extra", maxLines = 1)
                 }
+            }
+            state.currentLevelIndex == 0 && state.champions.size < GameEngine.MAX_PARTY_SIZE -> FilledTonalButton(
+                onClick = { showHallOfChampions = true },
+                modifier = Modifier.fillMaxWidth().height(touchH)
+            ) {
+                Text("Hall of Champions (24) — Recruit Party (${state.champions.size}/4)", maxLines = 1)
             }
             state.hasWon -> Card(
                 colors = CardDefaults.cardColors(containerColor = tokens.elevatedSurfaceBg),
@@ -310,19 +369,30 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             }
         }
 
-        // 5. Primary Champion & Spell Action Row (4 controls, 48dp height)
+        // 5. Weapon-Bound 3-Action Combat Palette (classic DM contextual weapon actions, 48dp height)
+        if (weaponActions.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                weaponActions.forEach { action ->
+                    Button(
+                        onClick = { viewModel.performCombatAction(activeIdx, action) },
+                        enabled = activeChamp?.isAlive == true && (state.cheats.rapidAttack || activeChamp.actionCooldownTicks == 0),
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.weight(1f).height(touchH)
+                    ) {
+                        Text(action.label, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
+            }
+        }
+
+        // 6. Primary Champion Gear & Spell Casting Row (3 controls, 48dp height)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(gap)
         ) {
-            Button(
-                onClick = { viewModel.attack(activeIdx) },
-                enabled = activeChamp?.isAlive == true,
-                contentPadding = PaddingValues(horizontal = 6.dp),
-                modifier = Modifier.weight(1f).height(touchH)
-            ) {
-                Text("Strike", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            }
             OutlinedButton(
                 onClick = { inspectedChampIndex = activeIdx },
                 enabled = activeChamp != null,
@@ -335,7 +405,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 onClick = { viewModel.castSpell() },
                 enabled = state.queuedRunes.size >= 2,
                 contentPadding = PaddingValues(horizontal = 6.dp),
-                modifier = Modifier.weight(1.4f).height(touchH)
+                modifier = Modifier.weight(1.5f).height(touchH)
             ) {
                 val label = state.queuedRunes.joinToString(" ").ifEmpty { "Cast" }
                 Text(label, fontSize = 11.sp, maxLines = 1)
@@ -351,7 +421,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             }
         }
 
-        // 6. Ergonomic 2x3 Rune Grid (max 3 per row, 48dp targets)
+        // 7. Ergonomic 2x3 Rune Grid (max 3 per row, 48dp targets)
         val runes = nextRow?.runes ?: emptyList()
         if (runes.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
@@ -374,7 +444,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             }
         }
 
-        // 7. Utility Row (5 controls max, 48dp height)
+        // 8. Utility Row (5 controls max, 48dp height)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(gap)
@@ -409,7 +479,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             ) { Text("Saves", fontSize = 11.sp, maxLines = 1) }
         }
 
-        // 8. Classic 6-Button Movement Pad (3 per row, 48dp height)
+        // 9. Classic 6-Button Movement Pad (3 per row, 48dp height)
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 Button(onClick = { viewModel.turnLeft() }, modifier = Modifier.weight(1f).height(touchH)) { Text("Turn L") }

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.2.0",
+  "schemaVersion": "1.3.0",
   "title": {
     "path": "art/title/title_archway_bg.webp",
     "emissivePath": "art/title/title_archway_emissive.webp",
@@ -182,6 +182,126 @@
       "width": 224,
       "height": 224,
       "bytes": 12806
+    },
+    "aldric": {
+      "path": "art/portraits/portrait_aldric.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 12170
+    },
+    "vespera": {
+      "path": "art/portraits/portrait_vespera.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 12388
+    },
+    "dorn": {
+      "path": "art/portraits/portrait_dorn.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 13096
+    },
+    "sylvi": {
+      "path": "art/portraits/portrait_sylvi.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 10364
+    },
+    "orin": {
+      "path": "art/portraits/portrait_orin.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 12004
+    },
+    "nyx": {
+      "path": "art/portraits/portrait_nyx.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 9468
+    },
+    "bram": {
+      "path": "art/portraits/portrait_bram.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 12200
+    },
+    "isolde": {
+      "path": "art/portraits/portrait_isolde.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 12258
+    },
+    "garrick": {
+      "path": "art/portraits/portrait_garrick.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 12380
+    },
+    "talia": {
+      "path": "art/portraits/portrait_talia.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 11840
+    },
+    "fenris": {
+      "path": "art/portraits/portrait_fenris.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 12718
+    },
+    "maren": {
+      "path": "art/portraits/portrait_maren.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 11794
+    },
+    "corvus": {
+      "path": "art/portraits/portrait_corvus.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 9284
+    },
+    "elara": {
+      "path": "art/portraits/portrait_elara.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 12082
+    },
+    "thane": {
+      "path": "art/portraits/portrait_thane.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 11746
+    },
+    "zara": {
+      "path": "art/portraits/portrait_zara.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 10400
+    },
+    "ronan": {
+      "path": "art/portraits/portrait_ronan.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 12092
+    },
+    "seraphina": {
+      "path": "art/portraits/portrait_seraphina.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 11196
+    },
+    "vex": {
+      "path": "art/portraits/portrait_vex.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 10978
+    },
+    "malakor": {
+      "path": "art/portraits/portrait_malakor.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 11464
     }
   }
 }

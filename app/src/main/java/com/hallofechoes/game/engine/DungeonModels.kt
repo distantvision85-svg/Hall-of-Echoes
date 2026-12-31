@@ -107,6 +107,55 @@ data class DungeonTile(
 enum class SkillClass { FIGHTER, NINJA, PRIEST, WIZARD }
 
 @Serializable
+enum class HiddenSkill(val parent: SkillClass) {
+    // Fighter (04-07)
+    SWING(SkillClass.FIGHTER),
+    THRUST(SkillClass.FIGHTER),
+    CLUB(SkillClass.FIGHTER),
+    PARRY(SkillClass.FIGHTER),
+    // Ninja (08-11)
+    STEAL(SkillClass.NINJA),
+    FIGHT(SkillClass.NINJA),
+    THROW(SkillClass.NINJA),
+    SHOOT(SkillClass.NINJA),
+    // Priest (12-15)
+    IDENTIFY(SkillClass.PRIEST),
+    HEAL(SkillClass.PRIEST),
+    INFLUENCE(SkillClass.PRIEST),
+    DEFEND(SkillClass.PRIEST),
+    // Wizard (16-19)
+    FIRE(SkillClass.WIZARD),
+    AIR(SkillClass.WIZARD),
+    EARTH(SkillClass.WIZARD),
+    WATER(SkillClass.WIZARD)
+}
+
+@Serializable
+enum class CombatAction(
+    val label: String,
+    val hiddenSkill: HiddenSkill,
+    val damageMultiplier: Float,
+    val staminaCost: Int,
+    val cooldownTicks: Int,
+    val baseXp: Long
+) {
+    SWING("Swing", HiddenSkill.SWING, 1.0f, 7, 6, 42L),
+    THRUST("Thrust", HiddenSkill.THRUST, 1.18f, 9, 7, 48L),
+    CHOP("Chop", HiddenSkill.CLUB, 1.32f, 11, 8, 52L),
+    PARRY("Parry", HiddenSkill.PARRY, 0.45f, 4, 5, 36L),
+    PUNCH("Punch", HiddenSkill.FIGHT, 0.75f, 5, 4, 34L),
+    KICK("Kick", HiddenSkill.FIGHT, 1.05f, 8, 6, 44L),
+    WAR_CRY("War Cry", HiddenSkill.INFLUENCE, 0.0f, 4, 7, 38L),
+    STAB("Stab", HiddenSkill.THRUST, 1.12f, 6, 5, 44L),
+    THROW("Throw", HiddenSkill.THROW, 0.95f, 7, 6, 46L),
+    SHOOT("Shoot", HiddenSkill.SHOOT, 1.15f, 8, 7, 50L),
+    DISRUPT("Disrupt", HiddenSkill.AIR, 1.25f, 8, 7, 54L),
+    HEAL("Mend", HiddenSkill.HEAL, 0.0f, 6, 8, 45L),
+    LIGHT("Light", HiddenSkill.FIRE, 0.0f, 4, 6, 36L),
+    FREEZE_LIFE("Stasis", HiddenSkill.WATER, 0.0f, 8, 9, 50L)
+}
+
+@Serializable
 enum class BodyPart { HEAD, TORSO, HANDS, LEGS, FEET }
 
 @Serializable
@@ -129,6 +178,7 @@ data class Item(
     val healAmount: Int = 0,
     val staminaRestore: Int = 0,
     val manaRestore: Int = 0,
+    val luckBonus: Int = 0,
     val preferredSlot: EquipmentSlot? = null
 )
 
@@ -167,12 +217,17 @@ data class Champion(
     val dexterity: Int = 45,
     val wisdom: Int = 40,
     val vitality: Int = 45,
+    val antiMagic: Int = 40,
+    val antiFire: Int = 40,
+    val luck: Int = 40,
+    val reincarnated: Boolean = false,
     val skillXp: Map<SkillClass, Long> = mapOf(
         SkillClass.FIGHTER to 0L,
         SkillClass.NINJA to 0L,
         SkillClass.PRIEST to 0L,
         SkillClass.WIZARD to 0L
     ),
+    val hiddenSkillXp: Map<HiddenSkill, Long> = emptyMap(),
     val wounds: Set<BodyPart> = emptySet(),
     val headArmor: Item? = null,
     val torsoArmor: Item? = null,
@@ -185,15 +240,31 @@ data class Champion(
 ) {
     val isAlive: Boolean get() = hp > 0
 
-    fun skillLevel(skill: SkillClass): Int {
-        val xp = skillXp[skill] ?: 0L
-        var level = 0
-        var threshold = 500L
-        while (xp >= threshold && level < 15) {
-            level++
-            threshold *= 2
-        }
-        return level
+    fun skillLevel(skill: SkillClass): Int = xpToLevel(skillXp[skill] ?: 0L)
+
+    fun hiddenSkillLevel(hidden: HiddenSkill): Int {
+        val hXp = hiddenSkillXp[hidden] ?: 0L
+        val pXp = skillXp[hidden.parent] ?: 0L
+        return xpToLevel((hXp + pXp) / 2L)
+    }
+
+    fun skillRankLabel(level: Int): String = when (level.coerceIn(0, 15)) {
+        0 -> "None"
+        1 -> "Neophyte"
+        2 -> "Novice"
+        3 -> "Apprentice"
+        4 -> "Journeyman"
+        5 -> "Craftsman"
+        6 -> "Artisan"
+        7 -> "Adept"
+        8 -> "Expert"
+        9 -> "Lo Master"
+        10 -> "Um Master"
+        11 -> "On Master"
+        12 -> "Ee Master"
+        13 -> "Pal Master"
+        14 -> "Mon Master"
+        else -> "Archmaster"
     }
 
     fun equippedItem(slot: EquipmentSlot): Item? = when (slot) {
@@ -214,7 +285,25 @@ data class Champion(
         listOfNotNull(headArmor, torsoArmor, legsArmor, feetArmor, leftHand, rightHand)
             .sumOf { it.defensePower }
 
-    fun maxCarryKg(): Float = (strength * 0.85f).coerceAtLeast(25f)
+    fun effectiveLuck(): Int {
+        val itemLuck = (listOfNotNull(headArmor, torsoArmor, legsArmor, feetArmor, leftHand, rightHand) + backpack)
+            .sumOf { it.luckBonus }
+        return (luck + itemLuck).coerceIn(5, 99)
+    }
+
+    fun baseMaxCarryKg(): Float = (strength * 0.85f).coerceAtLeast(25f)
+
+    /** Authentic DM stamina-linked load: below 50% stamina, carry limit drops proportionally. */
+    fun maxCarryKg(): Float {
+        val base = baseMaxCarryKg()
+        val halfStam = (maxStamina / 2f).coerceAtLeast(1f)
+        return if (stamina >= halfStam) {
+            base
+        } else {
+            val halfBase = base * 0.5f
+            halfBase + halfBase * (stamina.coerceAtLeast(0) / halfStam)
+        }
+    }
 
     fun totalLoadKg(): Float {
         val worn = listOfNotNull(headArmor, torsoArmor, legsArmor, feetArmor, leftHand, rightHand)
@@ -224,6 +313,81 @@ data class Champion(
     }
 
     fun isOverburdened(): Boolean = totalLoadKg() > maxCarryKg()
+
+    fun awardSkillXp(hidden: HiddenSkill, baseXp: Long, inCombat: Boolean, boostedCheat: Boolean): Champion {
+        val mult = (if (inCombat) 2L else 1L) * (if (boostedCheat) 5L else 1L)
+        val delta = (baseXp * mult).coerceAtLeast(1L)
+        val parent = hidden.parent
+        val oldParentLvl = skillLevel(parent)
+        val newHiddenXp = (hiddenSkillXp[hidden] ?: 0L) + delta
+        val newParentXp = (skillXp[parent] ?: 0L) + delta
+        val newParentLvl = xpToLevel(newParentXp)
+
+        var updated = copy(
+            skillXp = skillXp + (parent to newParentXp),
+            hiddenSkillXp = hiddenSkillXp + (hidden to newHiddenXp)
+        )
+
+        if (newParentLvl > oldParentLvl) {
+            for (lvl in (oldParentLvl + 1)..newParentLvl) {
+                updated = updated.applyLevelUpStatGrowth(parent, lvl)
+            }
+        }
+        return updated
+    }
+
+    private fun applyLevelUpStatGrowth(skill: SkillClass, newLevel: Int): Champion {
+        val hpGain = when (skill) {
+            SkillClass.FIGHTER -> newLevel * 3
+            SkillClass.NINJA -> newLevel * 2
+            SkillClass.PRIEST -> (newLevel * 3) / 2
+            SkillClass.WIZARD -> newLevel
+        }.coerceAtLeast(1)
+        val stamGain = when (skill) {
+            SkillClass.FIGHTER -> (maxStamina / 16).coerceAtLeast(2)
+            SkillClass.NINJA -> (maxStamina / 21).coerceAtLeast(2)
+            SkillClass.PRIEST -> (maxStamina / 25).coerceAtLeast(1)
+            SkillClass.WIZARD -> (maxStamina / 32).coerceAtLeast(1)
+        }
+        val manaGain = when (skill) {
+            SkillClass.PRIEST -> newLevel + 1
+            SkillClass.WIZARD -> (newLevel * 3) / 2 + 1
+            else -> 0
+        }
+        val strGain = if (skill == SkillClass.FIGHTER) 2 else if (skill == SkillClass.NINJA && newLevel % 2 == 0) 1 else 0
+        val dexGain = if (skill == SkillClass.NINJA) 2 else if (skill == SkillClass.FIGHTER && newLevel % 2 == 0) 1 else 0
+        val wisGain = if (skill == SkillClass.WIZARD) 2 else if (skill == SkillClass.PRIEST) 1 else 0
+        val vitGain = if (newLevel % 2 == 1 || skill == SkillClass.PRIEST) 1 else 0
+        val amGain = if (skill == SkillClass.WIZARD || skill == SkillClass.PRIEST) 2 else 0
+        val afGain = if (newLevel % 2 == 0) 1 else 0
+
+        return copy(
+            maxHp = maxHp + hpGain,
+            hp = (hp + hpGain).coerceAtMost(maxHp + hpGain),
+            maxStamina = maxStamina + stamGain,
+            stamina = (stamina + stamGain).coerceAtMost(maxStamina + stamGain),
+            maxMana = maxMana + manaGain,
+            mana = (mana + manaGain).coerceAtMost(maxMana + manaGain),
+            strength = (strength + strGain).coerceAtMost(99),
+            dexterity = (dexterity + dexGain).coerceAtMost(99),
+            wisdom = (wisdom + wisGain).coerceAtMost(99),
+            vitality = (vitality + vitGain).coerceAtMost(99),
+            antiMagic = (antiMagic + amGain).coerceAtMost(99),
+            antiFire = (antiFire + afGain).coerceAtMost(99)
+        )
+    }
+
+    companion object {
+        fun xpToLevel(xp: Long): Int {
+            var level = 0
+            var threshold = 500L
+            while (xp >= threshold && level < 15) {
+                level++
+                threshold *= 2
+            }
+            return level
+        }
+    }
 }
 
 @Serializable
@@ -307,8 +471,9 @@ data class DungeonLevel(
 
 @Serializable
 data class GameState(
-    val schemaVersion: Int = 7,
+    val schemaVersion: Int = 8,
     val tick: Long = 0L,
+    val lastMonsterAttackTick: Long = -100L,
     val currentLevelIndex: Int = 0,
     val partyX: Int = 1,
     val partyY: Int = 1,
@@ -332,6 +497,8 @@ data class GameState(
     val messageLog: List<String> = listOf("You awaken in the Hall of Echoes.")
 ) {
     val currentLevel: DungeonLevel get() = levels[currentLevelIndex]
+
+    fun isInCombatXpWindow(): Boolean = (tick - lastMonsterAttackTick) in 0L..25L
 
     fun effectiveLightLevel(): Int {
         if (cheats.fullBright) return 6
