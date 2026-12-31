@@ -16,12 +16,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hallofechoes.game.engine.RunRecords
 
 @Composable
 fun TitleScreen(
     saveSlots: List<SaveSlotSummary>,
+    runRecords: RunRecords = RunRecords(),
     onContinue: () -> Unit,
     onNewExpedition: () -> Unit,
     onLoadSlot: (Int) -> Unit,
@@ -158,6 +162,27 @@ fun TitleScreen(
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center
                 )
+                if (runRecords.totalVictories > 0) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .background(tokens.modalBackdrop, RoundedCornerShape(10.dp))
+                            .border(1.dp, tokens.bronzeTrim, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val bestCycle = if (runRecords.highestNgPlusCycle > 0) "NG+${runRecords.highestNgPlusCycle}" else "Std"
+                        val fastest = runRecords.bestClearTick?.let { "${it}t" } ?: "--"
+                        Text(
+                            text = "Clears ${runRecords.totalVictories} · Best $bestCycle · Fastest $fastest · Slain ${runRecords.totalMonstersSlain}",
+                            color = tokens.accentPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
             }
 
             Column(

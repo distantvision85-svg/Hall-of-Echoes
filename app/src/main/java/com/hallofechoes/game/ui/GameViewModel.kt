@@ -34,6 +34,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _saveSlots = MutableStateFlow(readSlotSummaries())
     val saveSlots: StateFlow<List<SaveSlotSummary>> = _saveSlots.asStateFlow()
 
+    private val _runRecords = MutableStateFlow(readRunRecords())
+    val runRecords: StateFlow<RunRecords> = _runRecords.asStateFlow()
+
+    private var recordedVictoryForCurrentRun: Boolean = _state.value.hasWon
+
     init {
         viewModelScope.launch {
             while (isActive) {
@@ -49,6 +54,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     lastPlayedSoundSeq = s.soundSeq
                     s.lastSoundEvent?.let { soundEngine.play(it) }
                 }
+                if (s.hasWon && !recordedVictoryForCurrentRun) {
+                    recordedVictoryForCurrentRun = true
+                    val updated = GameEngine.recordVictory(_runRecords.value, s)
+                    _runRecords.value = updated
+                    writeRunRecords(updated)
+                }
             }
         }
     }
@@ -60,6 +71,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun slotFile(slotNumber: Int): File =
         File(appContext.filesDir, "hall_of_echoes_slot_0${slotNumber.coerceIn(1, 3)}.json")
+
+    private fun recordsFile(): File =
+        File(appContext.filesDir, "hall_of_echoes_records.json")
+
+    private fun readRunRecords(): RunRecords = runCatching {
+        val f = recordsFile()
+        if (f.exists()) json.decodeFromString<RunRecords>(f.readText()) else RunRecords()
+    }.getOrDefault(RunRecords())
+
+    private fun writeRunRecords(records: RunRecords) {
+        runCatching {
+            recordsFile().writeText(json.encodeToString(RunRecords.serializer(), records))
+        }
+    }
 
     fun moveForward() = _state.update { GameEngine.moveParty(it, it.partyFacing) }
     fun moveBackward() = _state.update { GameEngine.moveParty(it, it.partyFacing.opposite()) }
@@ -142,6 +167,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val file = slotFile(slotNumber)
         if (!file.exists()) return
         SaveSerializer.deserialize(file.readText()).getOrNull()?.let { loaded ->
+            recordedVictoryForCurrentRun = loaded.hasWon
             _state.value = GameEngine.revealAroundParty(loaded)
         }
     }
@@ -165,10 +191,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startNewExpedition() {
+        recordedVictoryForCurrentRun = false
         _state.value = createFreshExpedition(appContext)
     }
 
     fun startNewGamePlus() {
+        recordedVictoryForCurrentRun = false
         val fresh = createFreshExpedition(appContext)
         _state.update { current ->
             GameEngine.startNewGamePlus(current, fresh.levels)

@@ -548,7 +548,7 @@ object GameEngine {
                 ) else c
             }
             return appendLog(
-                emitSound(state.copy(champions = refreshed), SoundEvent.PICKUP),
+                emitVfx(emitSound(state.copy(champions = refreshed), SoundEvent.PICKUP), ImpactVfxKind.FOUNTAIN),
                 "The party drinks deeply from the crystal fountain."
             )
         }
@@ -576,7 +576,7 @@ object GameEngine {
             } else {
                 "The Altar of Vi cleanses poison and mends the party's wounds."
             }
-            return appendLog(emitSound(state.copy(champions = blessed), SoundEvent.SPELL), msg)
+            return appendLog(emitVfx(emitSound(state.copy(champions = blessed), SoundEvent.SPELL), ImpactVfxKind.HEAL), msg)
         }
 
         val switch = level.actuators.firstOrNull { act ->
@@ -713,7 +713,19 @@ object GameEngine {
         }
 
         val champs = state.champions.toMutableList().apply { this[casterIdx] = updatedCaster }
-        var next = emitSound(state.copy(champions = champs, queuedRunes = emptyList(), isSleeping = false), SoundEvent.SPELL)
+        val spellVfx = when (spell.effect) {
+            SpellEffect.FIREBALL, SpellEffect.FIRE_SHIELD -> ImpactVfxKind.FIRE
+            SpellEffect.LIGHT, SpellEffect.TRUE_SIGHT -> ImpactVfxKind.LIGHT
+            SpellEffect.PARTY_SHIELD -> ImpactVfxKind.SHIELD
+            SpellEffect.PARTY_HEAL, SpellEffect.REVIVE_ALLY,
+            SpellEffect.BREW_HEALTH_POTION, SpellEffect.BREW_STAMINA_POTION,
+            SpellEffect.BREW_MANA_POTION, SpellEffect.BREW_CURE_POTION -> ImpactVfxKind.HEAL
+            else -> ImpactVfxKind.ARCANE
+        }
+        var next = emitVfx(
+            emitSound(state.copy(champions = champs, queuedRunes = emptyList(), isSleeping = false), SoundEvent.SPELL),
+            spellVfx
+        )
 
         next = when (spell.effect) {
             SpellEffect.LIGHT -> next.copy(
@@ -1563,6 +1575,19 @@ object GameEngine {
 
     private fun emitSound(state: GameState, event: SoundEvent): GameState =
         state.copy(lastSoundEvent = event, soundSeq = state.soundSeq + 1L)
+
+    private fun emitVfx(state: GameState, kind: ImpactVfxKind): GameState =
+        state.copy(lastVfxKind = kind, lastVfxTick = state.tick)
+
+    fun recordVictory(records: RunRecords, state: GameState): RunRecords {
+        val nextBest = records.bestClearTick?.let { minOf(it, state.tick) } ?: state.tick
+        return records.copy(
+            totalVictories = records.totalVictories + 1,
+            highestNgPlusCycle = maxOf(records.highestNgPlusCycle, state.newGamePlusCycle),
+            bestClearTick = nextBest,
+            totalMonstersSlain = records.totalMonstersSlain + state.monstersSlain
+        )
+    }
 
     private fun appendLog(state: GameState, message: String): GameState =
         state.copy(messageLog = (state.messageLog + message).takeLast(6))

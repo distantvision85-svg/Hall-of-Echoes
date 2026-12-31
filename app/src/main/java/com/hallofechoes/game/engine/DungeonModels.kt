@@ -477,6 +477,24 @@ data class DungeonLevel(
 }
 
 @Serializable
+enum class ImpactVfxKind {
+    FIRE,
+    ARCANE,
+    LIGHT,
+    HEAL,
+    SHIELD,
+    FOUNTAIN
+}
+
+@Serializable
+data class RunRecords(
+    val totalVictories: Int = 0,
+    val highestNgPlusCycle: Int = 0,
+    val bestClearTick: Long? = null,
+    val totalMonstersSlain: Int = 0
+)
+
+@Serializable
 data class GameState(
     val schemaVersion: Int = 8,
     val tick: Long = 0L,
@@ -507,6 +525,8 @@ data class GameState(
     val monstersSlain: Int = 0,
     val discoveredInscriptions: Set<String> = emptySet(),
     val newGamePlusCycle: Int = 0,
+    val lastVfxKind: ImpactVfxKind? = null,
+    val lastVfxTick: Long = -100L,
     val messageLog: List<String> = listOf("You awaken in the Hall of Echoes.")
 ) {
     val currentLevel: DungeonLevel get() = levels[currentLevelIndex]

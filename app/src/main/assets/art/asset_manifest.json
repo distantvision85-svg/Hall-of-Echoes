@@ -132,7 +132,7 @@
     },
     "key": {
       "path": "art/items/item_key.webp",
-      "emissivePath": null,
+      "emissivePath": "art/items/item_key_emissive.webp",
       "width": 183,
       "height": 192,
       "anchorX": 0.531,
@@ -141,7 +141,7 @@
     },
     "runeblade": {
       "path": "art/items/item_runeblade.webp",
-      "emissivePath": null,
+      "emissivePath": "art/items/item_runeblade_emissive.webp",
       "width": 179,
       "height": 192,
       "anchorX": 0.531,
@@ -150,7 +150,7 @@
     },
     "crown": {
       "path": "art/items/item_crown.webp",
-      "emissivePath": null,
+      "emissivePath": "art/items/item_crown_emissive.webp",
       "width": 192,
       "height": 165,
       "anchorX": 0.497,

@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
                 HallOfEchoesTheme(blueprint = blueprint) {
                     val vm: GameViewModel = viewModel()
                     val saveSlots by vm.saveSlots.collectAsState()
+                    val runRecords by vm.runRecords.collectAsState()
                     var inTitleScreen by remember { mutableStateOf(true) }
 
                     LaunchedEffect(inTitleScreen) {
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
                     if (inTitleScreen) {
                         TitleScreen(
                             saveSlots = saveSlots,
+                            runRecords = runRecords,
                             onContinue = {
                                 vm.continueLatestSave()
                                 inTitleScreen = false

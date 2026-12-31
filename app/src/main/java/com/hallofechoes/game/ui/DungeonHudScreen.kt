@@ -167,9 +167,11 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
         LoreCodexDialog(state = state, onDismiss = { showCodex = false })
     }
 
+    val runRecords by viewModel.runRecords.collectAsState()
     if (state.hasWon && !victoryDismissed) {
         VictoryDialog(
             state = state,
+            runRecords = runRecords,
             onContinueExploring = { victoryDismissed = true },
             onStartNewGamePlus = {
                 victoryDismissed = false

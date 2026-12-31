@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.hallofechoes.game.engine.*
 import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
@@ -488,6 +489,51 @@ fun DungeonViewport(
                     topLeft = Offset.Zero,
                     size = Size(w, h)
                 )
+            }
+
+            // 8. Spell & Shrine Impact VFX
+            val vfxAge = state.tick - state.lastVfxTick
+            val vfxKind = state.lastVfxKind
+            if (vfxKind != null && vfxAge in 0L..6L) {
+                val progress = (vfxAge.toFloat() / 6f).coerceIn(0f, 1f)
+                val alpha = (1f - progress) * 0.52f
+                val vfxColor = when (vfxKind) {
+                    ImpactVfxKind.FIRE -> tokens.danger
+                    ImpactVfxKind.ARCANE -> tokens.accentSecondary
+                    ImpactVfxKind.LIGHT -> tokens.accentPrimary
+                    ImpactVfxKind.HEAL -> tokens.runeKai
+                    ImpactVfxKind.SHIELD -> tokens.manaAccent
+                    ImpactVfxKind.FOUNTAIN -> tokens.gemSapphire
+                }
+                val vfxCenter = Offset(w * 0.5f, h * 0.48f)
+                val maxR = maxOf(w, h) * 0.55f
+                val ringR = maxR * (0.18f + 0.78f * progress)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(vfxColor.copy(alpha = alpha), Color.Transparent),
+                        center = vfxCenter,
+                        radius = ringR.coerceAtLeast(12f)
+                    ),
+                    radius = ringR.coerceAtLeast(12f),
+                    center = vfxCenter
+                )
+                drawCircle(
+                    color = vfxColor.copy(alpha = (1f - progress) * 0.72f),
+                    radius = (ringR * 0.76f).coerceAtLeast(8f),
+                    center = vfxCenter,
+                    style = Stroke(width = (3.5f * (1f - progress)).coerceAtLeast(1f))
+                )
+                for (i in 0 until 8) {
+                    val ang = (i * (Math.PI / 4.0) + progress * 0.65).toFloat()
+                    val dist = ringR * 0.68f
+                    val px = vfxCenter.x + cos(ang) * dist
+                    val py = vfxCenter.y + sin(ang) * dist
+                    drawCircle(
+                        color = vfxColor.copy(alpha = (1f - progress) * 0.85f),
+                        radius = (4.5f * (1f - progress)).coerceAtLeast(1.2f),
+                        center = Offset(px, py)
+                    )
+                }
             }
         }
 
@@ -1049,11 +1095,28 @@ private fun DrawScope.drawFloorItemSilhouette(
             filterQuality = FilterQuality.Medium
         )
         sprite.emissive?.let { em ->
+            val glowPulse = (0.76f + flicker * 2.4f).coerceIn(0.55f, 1.0f)
+            val haloColor = if (item.id.contains("runeblade") || item.category == ItemCategory.POTION) {
+                tokens.accentSecondary
+            } else {
+                tokens.accentPrimary
+            }
+            val haloCenter = Offset(dx + dw * 0.5f, dy + dh * 0.48f)
+            val haloRadius = (maxOf(dw, dh) * 0.78f).coerceAtLeast(10f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(haloColor.copy(alpha = 0.28f * glowPulse), Color.Transparent),
+                    center = haloCenter,
+                    radius = haloRadius
+                ),
+                radius = haloRadius,
+                center = haloCenter
+            )
             drawImage(
                 image = em,
                 dstOffset = IntOffset(dx, dy),
                 dstSize = IntSize(dw, dh),
-                alpha = (0.80f + flicker * 2f).coerceIn(0.6f, 1.0f),
+                alpha = glowPulse,
                 filterQuality = FilterQuality.Medium
             )
         }

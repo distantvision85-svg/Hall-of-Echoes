@@ -26,11 +26,13 @@ import com.hallofechoes.game.engine.GameEngine
 import com.hallofechoes.game.engine.GameState
 import com.hallofechoes.game.engine.Item
 import com.hallofechoes.game.engine.ItemCategory
+import com.hallofechoes.game.engine.RunRecords
 import com.hallofechoes.game.engine.SkillClass
 
 @Composable
 fun VictoryDialog(
     state: GameState,
+    runRecords: RunRecords = RunRecords(),
     onContinueExploring: () -> Unit,
     onStartNewGamePlus: () -> Unit = {},
     onReturnToTitle: () -> Unit
@@ -207,6 +209,34 @@ fun VictoryDialog(
                                 )
                             }
                         }
+                    }
+                }
+
+                // All-Time Expedition Records Plaque
+                if (runRecords.totalVictories > 0) {
+                    val bestCycle = if (runRecords.highestNgPlusCycle > 0) "NG+${runRecords.highestNgPlusCycle}" else "Standard"
+                    val fastest = runRecords.bestClearTick?.let { "${it} ticks" } ?: "--"
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(tokens.surfaceBg)
+                            .border(1.dp, tokens.bronzeTrim, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "HALL OF RECORDS",
+                            color = tokens.bronzeTrim,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            letterSpacing = 1.sp
+                        )
+                        Text(
+                            text = "Victories: ${runRecords.totalVictories} · Best Cycle: $bestCycle · Fastest: $fastest · Total Slain: ${runRecords.totalMonstersSlain}",
+                            color = tokens.textPrimary,
+                            fontSize = 11.sp
+                        )
                     }
                 }
 
