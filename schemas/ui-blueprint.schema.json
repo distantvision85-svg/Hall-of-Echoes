@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hallofechoes.game/schemas/ui-blueprint.schema.json",
+  "title": "Hall of Echoes Declarative UI & Graphics Blueprint",
+  "type": "object",
+  "required": [
+    "blueprintId",
+    "version",
+    "displayName",
+    "tokens",
+    "layout",
+    "biomes"
+  ],
+  "properties": {
+    "blueprintId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tokens": {
+      "type": "object",
+      "required": [
+        "shellBg",
+        "surfaceBg",
+        "elevatedSurfaceBg",
+        "screenBg",
+        "accentPrimary",
+        "accentSecondary",
+        "borderColor",
+        "textPrimary",
+        "textMuted",
+        "danger",
+        "success",
+        "manaAccent",
+        "modalBackdrop",
+        "modalCard",
+        "activeRowBg",
+        "tabActiveBg",
+        "buttonFill",
+        "buttonBorder"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-zA-Z]+$": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "required": [
+        "viewportHeightFraction",
+        "minTouchTargetDp",
+        "minControlGapDp",
+        "maxControlsPerRow",
+        "maxParticles"
+      ],
+      "properties": {
+        "viewportHeightFraction": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 0.42
+        },
+        "minTouchTargetDp": {
+          "type": "integer",
+          "minimum": 48,
+          "maximum": 64
+        },
+        "minControlGapDp": {
+          "type": "integer",
+          "minimum": 6,
+          "maximum": 16
+        },
+        "maxControlsPerRow": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 5
+        },
+        "maxParticles": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32
+        }
+      }
+    },
+    "biomes": {
+      "type": "array",
+      "minItems": 5,
+      "items": {
+        "type": "object",
+        "required": [
+          "levelIndex",
+          "name",
+          "style",
+          "ceilingNear",
+          "ceilingFar",
+          "floorNear",
+          "floorFar",
+          "wallPrimary",
+          "wallSecondary",
+          "mortar",
+          "trimAccent",
+          "torchGlow",
+          "fogTint",
+          "waterReflect",
+          "particleColor",
+          "particleKind"
+        ],
+        "properties": {
+          "levelIndex": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "ASHLAR",
+              "CRYPT",
+              "AQUEDUCT",
+              "CLOCKWORK",
+              "SANCTUM"
+            ]
+          },
+          "particleKind": {
+            "type": "string",
+            "enum": [
+              "EMBERS",
+              "SPORES",
+              "DROPLETS",
+              "SPARKS",
+              "RUNES"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

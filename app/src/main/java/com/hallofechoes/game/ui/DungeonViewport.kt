@@ -1,29 +1,38 @@
 package com.hallofechoes.game.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hallofechoes.game.engine.*
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
 fun DungeonViewport(
@@ -31,37 +40,97 @@ fun DungeonViewport(
     onInteract: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val blueprint = LocalUiBlueprint.current
+    val tokens = blueprint.tokens
+    val biome = blueprint.biomeForLevel(state.currentLevelIndex)
+    val maxParticles = blueprint.layout.maxParticles.coerceIn(0, 32)
     val latestInteract by rememberUpdatedState(onInteract)
+
+    // Smooth GPU-accelerated step bob, turn sway, and damage flash impulses
+    val stepBobY = remember { Animatable(0f) }
+    val turnSwayX = remember { Animatable(0f) }
+    val hurtFlash = remember { Animatable(0f) }
+
+    var prevPos by remember { mutableStateOf(state.partyX to state.partyY) }
+    var prevFacing by remember { mutableStateOf(state.partyFacing) }
+    var prevTotalHp by remember { mutableStateOf(state.champions.sumOf { it.hp }) }
+
+    LaunchedEffect(state.partyX, state.partyY, state.currentLevelIndex) {
+        val curPos = state.partyX to state.partyY
+        if (curPos != prevPos && !state.isSleeping) {
+            prevPos = curPos
+            stepBobY.snapTo(9f)
+            stepBobY.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium)
+            )
+        } else {
+            prevPos = curPos
+        }
+    }
+
+    LaunchedEffect(state.partyFacing) {
+        if (state.partyFacing != prevFacing && !state.isSleeping) {
+            val dirSign = if (prevFacing.turnRight() == state.partyFacing) -1f else 1f
+            prevFacing = state.partyFacing
+            turnSwayX.snapTo(dirSign * 14f)
+            turnSwayX.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium)
+            )
+        } else {
+            prevFacing = state.partyFacing
+        }
+    }
+
+    val totalHp = state.champions.sumOf { it.hp }
+    LaunchedEffect(totalHp) {
+        if (totalHp < prevTotalHp) {
+            hurtFlash.snapTo(0.45f)
+            hurtFlash.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow)
+            )
+        }
+        prevTotalHp = totalHp
+    }
+
+    val frameShape = RoundedCornerShape(10.dp)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(260.dp)
-            .background(Color(0xFF07070A))
+            .clip(frameShape)
+            .background(tokens.screenBg)
+            .border(1.5.dp, tokens.borderColor, frameShape)
     ) {
         Canvas(
             modifier = Modifier
                 .matchParentSize()
+                .graphicsLayer {
+                    translationY = stepBobY.value
+                    translationX = turnSwayX.value
+                    val pulse = 1f + (stepBobY.value / 420f)
+                    scaleX = pulse
+                    scaleY = pulse
+                }
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = { latestInteract() })
                 }
         ) {
             val w = size.width
             val h = size.height
-            val flicker = when ((state.tick % 6L).toInt()) {
-                0, 3 -> 0.03f
-                1, 4 -> -0.02f
-                else -> 0.01f
-            }
-            val baseLight = (0.28f + state.effectiveLightLevel() * 0.12f + flicker).coerceIn(0.18f, 1.0f)
-            val lightFactor = if (state.isSleeping) baseLight * 0.32f else baseLight
+            val tickPhase = (state.tick % 24L).toFloat() / 24f * (2f * PI.toFloat())
+            val flicker = if (state.isSleeping) 0f else (sin(tickPhase * 2f) * 0.025f + sin(tickPhase * 5f) * 0.015f)
+            val baseLight = (0.30f + state.effectiveLightLevel() * 0.115f + flicker).coerceIn(0.20f, 1.0f)
+            val lightFactor = if (state.isSleeping) baseLight * 0.30f else baseLight
 
-            // Perspective ceiling & flagged stone floor gradients
+            // 1. Biome Ceiling & Floor Perspective Gradients
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF23252E).copy(alpha = lightFactor),
-                        Color(0xFF090A0E)
+                        lerp(biome.fogTint, biome.ceilingNear, lightFactor),
+                        biome.ceilingFar
                     ),
                     startY = 0f,
                     endY = h * 0.52f
@@ -72,8 +141,8 @@ fun DungeonViewport(
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF0B0A0D),
-                        Color(0xFF36312C).copy(alpha = lightFactor)
+                        biome.floorFar,
+                        lerp(biome.fogTint, biome.floorNear, lightFactor)
                     ),
                     startY = h * 0.48f,
                     endY = h
@@ -82,27 +151,38 @@ fun DungeonViewport(
                 size = Size(w, h * 0.52f)
             )
 
-            // Floor perspective stone flag lines
-            val mortarColor = Color(0xFF121216).copy(alpha = 0.65f)
-            for (i in 1..3) {
-                val fy = h * (0.5f + i * 0.13f)
-                drawLine(mortarColor, Offset(0f, fy), Offset(w, fy), strokeWidth = 1.5f)
+            // 2. Perspective Stone Flagstone & Biome Floor Reflections
+            val mortarLine = biome.mortar.copy(alpha = 0.72f)
+            for (i in 1..4) {
+                val frac = i / 4.5f
+                val fy = h * (0.50f + frac * frac * 0.50f)
+                drawLine(mortarLine, Offset(0f, fy), Offset(w, fy), strokeWidth = 1.6f)
+                if (biome.style == BiomeStyle.AQUEDUCT) {
+                    val shimmerShift = sin(tickPhase + i * 1.1f) * w * 0.04f
+                    drawRect(
+                        color = biome.waterReflect.copy(alpha = 0.16f * lightFactor),
+                        topLeft = Offset(w * 0.18f + shimmerShift, fy - 3f),
+                        size = Size(w * 0.64f, 4f)
+                    )
+                }
             }
-            drawLine(mortarColor, Offset(w * 0.5f, h * 0.5f), Offset(w * 0.15f, h), strokeWidth = 1.5f)
-            drawLine(mortarColor, Offset(w * 0.5f, h * 0.5f), Offset(w * 0.85f, h), strokeWidth = 1.5f)
+            for (lane in listOf(0.08f, 0.30f, 0.70f, 0.92f)) {
+                drawLine(mortarLine, Offset(w * 0.5f, h * 0.5f), Offset(w * lane, h), strokeWidth = 1.5f)
+            }
 
             val level = state.currentLevel
             val dir = state.partyFacing
             val leftDir = dir.turnLeft()
             val rightDir = dir.turnRight()
 
-            // Back-to-front 3-tile depth rendering
+            // 3. Back-to-Front 3-Tile Perspective Corridor Rendering
             for (depth in 3 downTo 1) {
-                val shade = (lightFactor * (1f - depth * 0.21f)).coerceIn(0.12f, 0.96f)
-                val insetX = w * (0.12f * depth)
-                val insetY = h * (0.11f * depth)
-                val nextInsetX = w * (0.12f * (depth - 1))
-                val nextInsetY = h * (0.11f * (depth - 1))
+                val depthFog = (1f - depth * 0.22f).coerceIn(0.18f, 0.95f)
+                val shade = (lightFactor * depthFog).coerceIn(0.14f, 0.98f)
+                val insetX = w * (0.125f * depth)
+                val insetY = h * (0.105f * depth)
+                val nextInsetX = w * (0.125f * (depth - 1))
+                val nextInsetY = h * (0.105f * (depth - 1))
 
                 val cx = state.partyX + dir.dx * depth
                 val cy = state.partyY + dir.dy * depth
@@ -111,18 +191,22 @@ fun DungeonViewport(
                 val rightTile = level.tileAt(cx + rightDir.dx, cy + rightDir.dy)
 
                 if (leftTile.type == TileType.WALL || leftTile.type == TileType.MIRROR || leftTile.type == TileType.FOUNTAIN) {
-                    drawSideWall(
+                    drawBeveledSideWall(
                         outerX = nextInsetX, outerTop = nextInsetY, outerBot = h - nextInsetY,
                         innerX = insetX, innerTop = insetY, innerBot = h - insetY,
-                        baseColor = Color(0xFF5D616B).copy(alpha = shade)
+                        biome = biome,
+                        shade = shade,
+                        isLeft = true
                     )
                 }
 
                 if (rightTile.type == TileType.WALL || rightTile.type == TileType.MIRROR || rightTile.type == TileType.FOUNTAIN) {
-                    drawSideWall(
+                    drawBeveledSideWall(
                         outerX = w - nextInsetX, outerTop = nextInsetY, outerBot = h - nextInsetY,
                         innerX = w - insetX, innerTop = insetY, innerBot = h - insetY,
-                        baseColor = Color(0xFF4B4E57).copy(alpha = shade)
+                        biome = biome,
+                        shade = shade * 0.88f,
+                        isLeft = false
                     )
                 }
 
@@ -132,79 +216,138 @@ fun DungeonViewport(
                         (it.trigger == ActuatorTrigger.WALL_SWITCH || it.trigger == ActuatorTrigger.KEYHOLE) &&
                         (it.wallFacing == null || it.wallFacing == dir.opposite())
                 }
+                val isKeyhole = level.actuators.any {
+                    it.x == cx && it.y == cy &&
+                        it.trigger == ActuatorTrigger.KEYHOLE &&
+                        (it.wallFacing == null || it.wallFacing == dir.opposite())
+                }
                 drawCenterTile(
                     tile = centerTile,
                     left = insetX,
                     top = insetY,
                     width = w - insetX * 2f,
                     height = h - insetY * 2f,
+                    biome = biome,
+                    tokens = tokens,
                     shade = shade,
                     flicker = flicker,
                     revealSecrets = state.cheats.revealSecrets || state.trueSightTicks > 0,
                     mirrorRecruited = mirrorHere?.recruited ?: false,
-                    hasWallSwitch = hasSwitch
+                    hasWallSwitch = hasSwitch,
+                    isKeyhole = isKeyhole
                 )
 
-                // Floor items at this depth
+                // Floor items at depth 3..1 with distinct item silhouettes
                 val floorItemsHere = level.floorItems.filter { it.x == cx && it.y == cy }
                 floorItemsHere.forEachIndexed { idx, fi ->
-                    val laneX = if (fi.subTile == SubTile.NW || fi.subTile == SubTile.SW) w * 0.41f else w * 0.59f
-                    val itemY = h - insetY - (10f + idx * 4f)
-                    val itemColor = when (fi.item.category) {
-                        ItemCategory.WEAPON -> Color(0xFFC5D0DE)
-                        ItemCategory.POTION -> Color(0xFF4CE0B3)
-                        ItemCategory.TORCH -> Color(0xFFFFA94D)
-                        else -> Color(0xFFD6A86E)
-                    }
-                    drawCircle(itemColor.copy(alpha = shade), radius = (11f - depth * 2f).coerceAtLeast(4f), center = Offset(laneX, itemY))
+                    val laneX = if (fi.subTile == SubTile.NW || fi.subTile == SubTile.SW) w * 0.40f else w * 0.60f
+                    val itemY = h - insetY - (12f + idx * 5f)
+                    val itemScale = (1.15f - depth * 0.24f).coerceAtLeast(0.45f)
+                    drawFloorItemSilhouette(
+                        item = fi.item,
+                        center = Offset(laneX, itemY),
+                        scale = itemScale,
+                        shade = shade,
+                        tokens = tokens,
+                        biome = biome
+                    )
                 }
 
-                // Monster silhouette + HP bar
+                // Multi-part procedural monster sprite with subtle idle breathing
                 val monster = level.monsters.firstOrNull { it.x == cx && it.y == cy && it.hp > 0 }
                 if (monster != null) {
+                    val breathe = if (state.isSleeping) 0f else sin(tickPhase * 1.5f + depth) * 3.5f
                     drawMonsterSprite(
                         monster = monster,
                         centerX = w * 0.5f,
                         bottomY = h - insetY,
-                        maxWidth = (w - insetX * 2f) * 0.48f,
-                        maxHeight = (h - insetY * 2f) * 0.72f,
-                        shade = shade
+                        maxWidth = (w - insetX * 2f) * 0.52f,
+                        maxHeight = (h - insetY * 2f) * 0.74f,
+                        breatheOffset = breathe,
+                        shade = shade,
+                        tokens = tokens,
+                        biome = biome
                     )
                 }
 
-                // Flying projectiles at this depth
+                // Flying arcane projectiles
                 val proj = state.projectiles.firstOrNull { it.x == cx && it.y == cy }
                 if (proj != null) {
-                    val orbColor = if (proj.name.contains("Venom", ignoreCase = true)) Color(0xFF4EF07B) else Color(0xFFFF6D2E)
-                    val r = (22f - depth * 4f).coerceAtLeast(8f)
-                    drawCircle(orbColor.copy(alpha = 0.45f), radius = r * 1.45f, center = Offset(w * 0.5f, h * 0.5f))
-                    drawCircle(Color(0xFFFFF1B8), radius = r * 0.65f, center = Offset(w * 0.5f, h * 0.5f))
+                    val orbColor = if (proj.name.contains("Venom", ignoreCase = true)) tokens.success else biome.torchGlow
+                    val r = (24f - depth * 4.5f).coerceAtLeast(9f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(tokens.textPrimary, orbColor.copy(alpha = 0.75f), Color.Transparent),
+                            center = Offset(w * 0.5f, h * 0.5f),
+                            radius = r * 1.7f
+                        ),
+                        radius = r * 1.7f,
+                        center = Offset(w * 0.5f, h * 0.5f)
+                    )
                 }
             }
 
-            // Floor items at the party's feet (depth 0)
+            // 4. Floor items at the party's feet (depth 0 foreground)
             val feetItems = level.floorItems.filter { it.x == state.partyX && it.y == state.partyY }
             feetItems.forEachIndexed { idx, fi ->
-                val laneX = w * (0.34f + (idx % 3) * 0.16f)
-                val itemY = h - 18f - (idx / 3) * 10f
-                val itemColor = when (fi.item.category) {
-                    ItemCategory.WEAPON -> Color(0xFFC5D0DE)
-                    ItemCategory.POTION -> Color(0xFF4CE0B3)
-                    ItemCategory.TORCH -> Color(0xFFFFA94D)
-                    ItemCategory.KEY -> Color(0xFFFFD166)
-                    else -> Color(0xFFD6A86E)
-                }
-                drawCircle(Color(0xFF000000).copy(alpha = 0.45f), radius = 11f, center = Offset(laneX, itemY + 2f))
-                drawCircle(itemColor.copy(alpha = lightFactor), radius = 9f, center = Offset(laneX, itemY))
+                val laneX = w * (0.32f + (idx % 3) * 0.18f)
+                val itemY = h - 22f - (idx / 3) * 12f
+                drawFloorItemSilhouette(
+                    item = fi.item,
+                    center = Offset(laneX, itemY),
+                    scale = 1.25f,
+                    shade = lightFactor,
+                    tokens = tokens,
+                    biome = biome
+                )
             }
 
-            // Warm torchlight radial vignette
+            // 5. Capped Atmospheric Biome Particle Field (paused automatically while sleeping)
+            if (!state.isSleeping && maxParticles > 0 && state.effectiveLightLevel() > 0) {
+                val activeCount = maxParticles.coerceAtMost(24)
+                for (i in 0 until activeCount) {
+                    val seed = i * 37.13f
+                    val pxFrac = ((seed * 0.23f + sin(tickPhase * 0.6f + seed) * 0.04f) % 1f + 1f) % 1f
+                    val speed = when (biome.particleKind) {
+                        ParticleKind.DROPLETS -> 0.045f
+                        ParticleKind.SPARKS -> 0.06f
+                        else -> 0.025f
+                    }
+                    val dirY = if (biome.particleKind == ParticleKind.DROPLETS) 1f else -1f
+                    val pyFrac = (((seed * 0.41f) + dirY * state.tick * speed) % 1f + 1f) % 1f
+                    val alpha = (0.18f + 0.35f * sin(pyFrac * PI.toFloat()).coerceAtLeast(0f)) * lightFactor
+                    val radius = if (biome.particleKind == ParticleKind.RUNES) 3.2f else 2.2f
+                    drawCircle(
+                        color = biome.particleColor.copy(alpha = alpha.coerceIn(0f, 0.7f)),
+                        radius = radius,
+                        center = Offset(w * pxFrac, h * pyFrac)
+                    )
+                }
+            }
+
+            // 6. Warm/Biome Radial Torchlight Falloff & Corner Vignette
             if (state.effectiveLightLevel() > 0 && !state.isSleeping) {
                 drawRect(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFFFFB454).copy(alpha = 0.08f + flicker.coerceAtLeast(0f)), Color.Transparent),
-                        center = Offset(w * 0.5f, h * 0.45f),
-                        radius = w * 0.62f
+                        colors = listOf(
+                            biome.torchGlow.copy(alpha = (0.11f + flicker.coerceAtLeast(0f)).coerceIn(0f, 0.22f)),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.5f, h * 0.44f),
+                        radius = w * 0.66f
+                    ),
+                    topLeft = Offset.Zero,
+                    size = Size(w, h)
+                )
+            }
+
+            // 7. Damage Flash Vignette
+            if (hurtFlash.value > 0.01f) {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.Transparent, tokens.danger.copy(alpha = hurtFlash.value)),
+                        center = Offset(w * 0.5f, h * 0.5f),
+                        radius = w * 0.72f
                     ),
                     topLeft = Offset.Zero,
                     size = Size(w, h)
@@ -212,77 +355,152 @@ fun DungeonViewport(
             }
         }
 
-        // Subtle Compass & Floor Header Overlay
-        val statusText = buildString {
-            append(state.currentLevel.name)
-            append("  •  ")
-            append(state.partyFacing.name)
-            if (state.isSleeping) append("  •  CAMPING")
-        }
+        // Top-left floor & biome badge
         Text(
-            text = statusText,
-            color = Color(0xFFE6ECF5).copy(alpha = 0.86f),
+            text = "${state.currentLevel.name} · ${state.partyFacing.name}",
+            color = tokens.accentPrimary,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(horizontal = 8.dp, vertical = 5.dp)
-                .background(Color(0x880B0C10))
-                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .padding(8.dp)
+                .background(tokens.modalBackdrop, RoundedCornerShape(6.dp))
+                .padding(horizontal = 8.dp, vertical = 3.dp)
+        )
+
+        // Top-right torch / camp status badge
+        Text(
+            text = if (state.isSleeping) "CAMPING" else "Light ${state.effectiveLightLevel()}/6",
+            color = if (state.isSleeping) tokens.accentSecondary else tokens.textMuted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp)
+                .background(tokens.modalBackdrop, RoundedCornerShape(6.dp))
+                .padding(horizontal = 8.dp, vertical = 3.dp)
         )
     }
 }
 
-private fun DrawScope.drawSideWall(
+private fun DrawScope.drawBeveledSideWall(
     outerX: Float,
     outerTop: Float,
     outerBot: Float,
     innerX: Float,
     innerTop: Float,
     innerBot: Float,
-    baseColor: Color
+    biome: ResolvedBiome,
+    shade: Float,
+    isLeft: Boolean
 ) {
-    val p = Path().apply {
+    val wallColor = lerp(biome.fogTint, if (isLeft) biome.wallPrimary else biome.wallSecondary, shade)
+    val shadowColor = lerp(biome.fogTint, biome.mortar, shade)
+    val path = Path().apply {
         moveTo(outerX, outerTop)
         lineTo(innerX, innerTop)
         lineTo(innerX, innerBot)
         lineTo(outerX, outerBot)
         close()
     }
-    drawPath(p, color = baseColor)
+    drawPath(
+        path = path,
+        brush = Brush.horizontalGradient(
+            colors = if (isLeft) listOf(wallColor, shadowColor) else listOf(shadowColor, wallColor),
+            startX = minOf(outerX, innerX),
+            endX = maxOf(outerX, innerX)
+        )
+    )
+    drawPath(path, color = biome.mortar.copy(alpha = 0.85f), style = Stroke(width = 1.6f))
 
-    // Perspective stone mortar courses
-    val mortar = Color(0xFF14151A).copy(alpha = 0.55f)
+    // Perspective masonry courses
     for (row in 1..3) {
-        val frac = row / 4f
-        val y1 = outerTop + (outerBot - outerTop) * frac
-        val y2 = innerTop + (innerBot - innerTop) * frac
-        drawLine(mortar, Offset(outerX, y1), Offset(innerX, y2), strokeWidth = 1.5f)
+        val f = row / 4f
+        val yOuter = outerTop + (outerBot - outerTop) * f
+        val yInner = innerTop + (innerBot - innerTop) * f
+        drawLine(biome.mortar.copy(alpha = 0.65f), Offset(outerX, yOuter), Offset(innerX, yInner), strokeWidth = 1.4f)
+        drawLine(biome.torchGlow.copy(alpha = 0.08f * shade), Offset(outerX, yOuter + 1.5f), Offset(innerX, yInner + 1.5f), strokeWidth = 1f)
     }
-    drawLine(mortar, Offset(innerX, innerTop), Offset(innerX, innerBot), strokeWidth = 2f)
+
+    // Biome trim strip along upper frieze
+    val trimOuterY = outerTop + (outerBot - outerTop) * 0.14f
+    val trimInnerY = innerTop + (innerBot - innerTop) * 0.14f
+    drawLine(biome.trimAccent.copy(alpha = 0.45f * shade), Offset(outerX, trimOuterY), Offset(innerX, trimInnerY), strokeWidth = 2f)
 }
 
-private fun DrawScope.drawStoneMasonryRect(
+private fun DrawScope.drawBeveledMasonryRect(
     left: Float,
     top: Float,
     width: Float,
     height: Float,
-    baseColor: Color
+    biome: ResolvedBiome,
+    shade: Float
 ) {
-    drawRect(color = baseColor, topLeft = Offset(left, top), size = Size(width, height))
-    val mortar = Color(0xFF14151A).copy(alpha = 0.55f)
+    val base = lerp(biome.fogTint, biome.wallPrimary, shade)
+    val darker = lerp(biome.fogTint, biome.wallSecondary, shade)
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(base, darker),
+            startY = top,
+            endY = top + height
+        ),
+        topLeft = Offset(left, top),
+        size = Size(width, height)
+    )
+
     val rows = 4
     val rowH = height / rows
-    for (r in 1 until rows) {
-        val y = top + r * rowH
-        drawLine(mortar, Offset(left, y), Offset(left + width, y), strokeWidth = 1.5f)
-    }
     for (r in 0 until rows) {
-        val y0 = top + r * rowH
-        val y1 = y0 + rowH
-        val offset = if (r % 2 == 0) width * 0.33f else width * 0.66f
-        drawLine(mortar, Offset(left + offset, y0), Offset(left + offset, y1), strokeWidth = 1.4f)
+        val y = top + r * rowH
+        // Top highlight bevel + mortar seam
+        drawLine(biome.torchGlow.copy(alpha = 0.10f * shade), Offset(left, y + 1.5f), Offset(left + width, y + 1.5f), strokeWidth = 1.2f)
+        drawLine(biome.mortar.copy(alpha = 0.78f), Offset(left, y), Offset(left + width, y), strokeWidth = 1.8f)
+
+        val cols = 3
+        val offset = if (r % 2 == 0) 0f else width / (cols * 2f)
+        for (c in 1..cols) {
+            val x = left + offset + (width / cols) * (c - 1)
+            if (x > left + 2f && x < left + width - 2f) {
+                drawLine(biome.mortar.copy(alpha = 0.65f), Offset(x, y), Offset(x, y + rowH), strokeWidth = 1.5f)
+            }
+        }
     }
+
+    // Biome-specific surface craftsmanship
+    when (biome.style) {
+        BiomeStyle.CRYPT -> {
+            drawRect(
+                color = biome.trimAccent.copy(alpha = 0.16f * shade),
+                topLeft = Offset(left, top + height * 0.76f),
+                size = Size(width, height * 0.24f)
+            )
+        }
+        BiomeStyle.CLOCKWORK -> {
+            // Riveted bronze band
+            val bandY = top + height * 0.18f
+            drawLine(biome.trimAccent.copy(alpha = 0.55f * shade), Offset(left, bandY), Offset(left + width, bandY), strokeWidth = 3f)
+            for (i in 1..4) {
+                drawCircle(
+                    color = biome.trimAccent.copy(alpha = 0.75f * shade),
+                    radius = 2.4f,
+                    center = Offset(left + width * (i / 5f), bandY)
+                )
+            }
+        }
+        BiomeStyle.SANCTUM -> {
+            // Arcane gold pilaster inlays
+            drawLine(biome.trimAccent.copy(alpha = 0.45f * shade), Offset(left + width * 0.14f, top + 4f), Offset(left + width * 0.14f, top + height - 4f), strokeWidth = 2f)
+            drawLine(biome.trimAccent.copy(alpha = 0.45f * shade), Offset(left + width * 0.86f, top + 4f), Offset(left + width * 0.86f, top + height - 4f), strokeWidth = 2f)
+        }
+        else -> Unit
+    }
+
+    drawRect(
+        color = biome.mortar.copy(alpha = 0.88f),
+        topLeft = Offset(left, top),
+        size = Size(width, height),
+        style = Stroke(width = 2f)
+    )
 }
 
 private fun DrawScope.drawCenterTile(
@@ -291,102 +509,261 @@ private fun DrawScope.drawCenterTile(
     top: Float,
     width: Float,
     height: Float,
+    biome: ResolvedBiome,
+    tokens: ResolvedThemeTokens,
     shade: Float,
     flicker: Float,
     revealSecrets: Boolean,
     mirrorRecruited: Boolean,
-    hasWallSwitch: Boolean
+    hasWallSwitch: Boolean,
+    isKeyhole: Boolean
 ) {
     when (tile.type) {
         TileType.WALL -> {
-            drawStoneMasonryRect(left, top, width, height, Color(0xFF6B6F7A).copy(alpha = shade))
+            drawBeveledMasonryRect(left, top, width, height, biome, shade)
             if (tile.hasTorchSconce) {
                 val tx = left + width * 0.5f
-                val ty = top + height * 0.38f
-                drawRect(Color(0xFF4A3525), Offset(tx - 4f, ty), Size(8f, height * 0.18f))
-                drawCircle(Color(0xFFFF7B29).copy(alpha = 0.7f + flicker), radius = width * 0.09f, center = Offset(tx, ty - 4f))
-                drawCircle(Color(0xFFFFE066), radius = width * 0.045f, center = Offset(tx, ty - 5f))
+                val ty = top + height * 0.36f
+                // Iron sconce bracket
+                drawRect(biome.mortar, Offset(tx - 3f, ty), Size(6f, height * 0.16f))
+                // 3-layer animated flame glow
+                val glowR = width * (0.24f + flicker.coerceAtLeast(0f))
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(biome.torchGlow.copy(alpha = 0.55f * shade), Color.Transparent),
+                        center = Offset(tx, ty - 4f),
+                        radius = glowR
+                    ),
+                    radius = glowR,
+                    center = Offset(tx, ty - 4f)
+                )
+                drawCircle(biome.torchGlow.copy(alpha = shade), radius = 6.5f, center = Offset(tx, ty - 4f))
+                drawCircle(tokens.textPrimary.copy(alpha = shade), radius = 3f, center = Offset(tx, ty - 5f))
             }
             if (hasWallSwitch) {
-                drawRect(Color(0xFF2B2D36), Offset(left + width * 0.68f, top + height * 0.44f), Size(width * 0.12f, height * 0.12f))
-                drawRect(Color(0xFFD9B26F), Offset(left + width * 0.71f, top + height * 0.47f), Size(width * 0.06f, height * 0.06f))
+                val sx = left + width * 0.72f
+                val sy = top + height * 0.44f
+                val sw = width * 0.14f
+                val sh = height * 0.18f
+                drawRoundRect(
+                    color = biome.mortar,
+                    topLeft = Offset(sx - 2f, sy - 2f),
+                    size = Size(sw + 4f, sh + 4f),
+                    cornerRadius = CornerRadius(4f, 4f)
+                )
+                drawRoundRect(
+                    color = biome.trimAccent.copy(alpha = shade),
+                    topLeft = Offset(sx, sy),
+                    size = Size(sw, sh),
+                    cornerRadius = CornerRadius(3f, 3f)
+                )
+                if (isKeyhole) {
+                    drawCircle(biome.mortar, radius = sw * 0.22f, center = Offset(sx + sw * 0.5f, sy + sh * 0.38f))
+                    drawRect(biome.mortar, Offset(sx + sw * 0.4f, sy + sh * 0.42f), Size(sw * 0.2f, sh * 0.36f))
+                } else {
+                    drawRect(tokens.accentPrimary.copy(alpha = shade), Offset(sx + sw * 0.25f, sy + sh * 0.25f), Size(sw * 0.5f, sh * 0.5f))
+                }
             }
-        }
-        TileType.MIRROR -> {
-            drawStoneMasonryRect(left, top, width, height, Color(0xFF6B6F7A).copy(alpha = shade))
-            // Ornate mirror frame
-            drawRect(
-                color = Color(0xFF9E8A64).copy(alpha = shade),
-                topLeft = Offset(left + width * 0.22f, top + height * 0.12f),
-                size = Size(width * 0.56f, height * 0.60f)
-            )
-            val glassColor = if (mirrorRecruited) Color(0xFF262A33) else Color(0xFF7BE0FF)
-            drawRect(
-                color = glassColor.copy(alpha = shade * 0.9f),
-                topLeft = Offset(left + width * 0.26f, top + height * 0.16f),
-                size = Size(width * 0.48f, height * 0.52f)
-            )
         }
         TileType.ILLUSORY_WALL -> {
-            val alpha = if (revealSecrets) 0.35f else shade
-            val color = if (revealSecrets) Color(0xFF5CE1E6) else Color(0xFF6B6F7A)
-            drawStoneMasonryRect(left, top, width, height, color.copy(alpha = alpha))
-        }
-        TileType.DOOR -> {
-            // Stone doorframe pillars
-            drawRect(Color(0xFF42454E).copy(alpha = shade), Offset(left, top), Size(width * 0.11f, height))
-            drawRect(Color(0xFF42454E).copy(alpha = shade), Offset(left + width * 0.89f, top), Size(width * 0.11f, height))
-            drawRect(Color(0xFF42454E).copy(alpha = shade), Offset(left, top), Size(width, height * 0.09f))
-
-            val closedFraction = (4 - tile.doorProgress) / 4f
-            if (closedFraction > 0f) {
-                val doorH = height * 0.91f * closedFraction
-                val doorL = left + width * 0.11f
-                val doorW = width * 0.78f
-                val doorT = top + height * 0.09f
-                drawRect(Color(0xFF6E4C2E).copy(alpha = shade), Offset(doorL, doorT), Size(doorW, doorH))
-                // Iron reinforcement bands
-                val iron = Color(0xFF2D3038).copy(alpha = shade)
-                drawRect(iron, Offset(doorL, doorT + doorH * 0.25f), Size(doorW, 5f))
-                drawRect(iron, Offset(doorL, doorT + doorH * 0.72f), Size(doorW, 5f))
+            val wallShade = if (revealSecrets) shade * 0.42f else shade
+            drawBeveledMasonryRect(left, top, width, height, biome, wallShade)
+            if (revealSecrets) {
+                drawRect(
+                    color = tokens.accentSecondary.copy(alpha = 0.75f),
+                    topLeft = Offset(left + 3f, top + 3f),
+                    size = Size(width - 6f, height - 6f),
+                    style = Stroke(width = 2.5f)
+                )
             }
         }
-        TileType.PIT -> if (tile.pitOpen) {
+        TileType.DOOR -> {
+            val closedFrac = (1f - tile.doorProgress / 4f).coerceIn(0.12f, 1f)
+            val doorH = height * closedFrac
+            // Stone archway frame
+            drawRect(biome.mortar.copy(alpha = 0.9f), Offset(left, top), Size(width, height), style = Stroke(width = 4f))
+            // Ironbound portcullis / timber door
             drawRect(
-                color = if (revealSecrets) Color(0xFFFF6B35) else Color(0xFF040406),
-                topLeft = Offset(left + width * 0.14f, top + height * 0.76f),
-                size = Size(width * 0.72f, height * 0.20f)
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        lerp(biome.fogTint, biome.trimAccent, shade * 0.85f),
+                        lerp(biome.fogTint, biome.mortar, shade)
+                    ),
+                    startY = top,
+                    endY = top + doorH
+                ),
+                topLeft = Offset(left + width * 0.08f, top),
+                size = Size(width * 0.84f, doorH)
             )
+            // Vertical iron bars & cross braces
+            for (i in 1..4) {
+                val bx = left + width * (0.14f + i * 0.16f)
+                drawLine(biome.mortar.copy(alpha = 0.85f), Offset(bx, top), Offset(bx, top + doorH), strokeWidth = 2.4f)
+            }
+            drawLine(biome.mortar.copy(alpha = 0.85f), Offset(left + width * 0.08f, top + doorH * 0.5f), Offset(left + width * 0.92f, top + doorH * 0.5f), strokeWidth = 3f)
+        }
+        TileType.MIRROR -> {
+            drawBeveledMasonryRect(left, top, width, height, biome, shade)
+            val mLeft = left + width * 0.24f
+            val mTop = top + height * 0.16f
+            val mW = width * 0.52f
+            val mH = height * 0.64f
+            drawRoundRect(
+                color = biome.trimAccent.copy(alpha = shade),
+                topLeft = Offset(mLeft - 4f, mTop - 4f),
+                size = Size(mW + 8f, mH + 8f),
+                cornerRadius = CornerRadius(10f, 10f)
+            )
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = if (mirrorRecruited) {
+                        listOf(biome.fogTint, biome.mortar)
+                    } else {
+                        listOf(tokens.accentSecondary.copy(alpha = shade), tokens.manaAccent.copy(alpha = shade * 0.5f))
+                    },
+                    startY = mTop,
+                    endY = mTop + mH
+                ),
+                topLeft = Offset(mLeft, mTop),
+                size = Size(mW, mH),
+                cornerRadius = CornerRadius(8f, 8f)
+            )
+            if (!mirrorRecruited) {
+                // Spectral champion silhouette inside mirror
+                drawCircle(tokens.textPrimary.copy(alpha = 0.8f * shade), radius = mW * 0.18f, center = Offset(mLeft + mW * 0.5f, mTop + mH * 0.34f))
+                drawRoundRect(
+                    color = tokens.textPrimary.copy(alpha = 0.65f * shade),
+                    topLeft = Offset(mLeft + mW * 0.26f, mTop + mH * 0.50f),
+                    size = Size(mW * 0.48f, mH * 0.42f),
+                    cornerRadius = CornerRadius(8f, 8f)
+                )
+            }
         }
         TileType.FOUNTAIN -> {
-            drawStoneMasonryRect(left, top, width, height, Color(0xFF6B6F7A).copy(alpha = shade))
-            // Carved stone basin + shimmering crystal water stream
-            drawRect(Color(0xFF484C56).copy(alpha = shade), Offset(left + width * 0.24f, top + height * 0.58f), Size(width * 0.52f, height * 0.24f))
-            drawRect(Color(0xFF39C6E8).copy(alpha = (0.75f + flicker) * shade), Offset(left + width * 0.45f, top + height * 0.24f), Size(width * 0.10f, height * 0.36f))
-            drawRect(Color(0xFF7BE8FF).copy(alpha = 0.85f * shade), Offset(left + width * 0.28f, top + height * 0.60f), Size(width * 0.44f, height * 0.08f))
-        }
-        TileType.TELEPORTER -> {
-            drawCircle(
-                color = Color(0xFF9B5DE5).copy(alpha = (0.55f + flicker) * shade),
-                radius = width * 0.24f,
-                center = Offset(left + width * 0.5f, top + height * 0.56f)
+            drawBeveledMasonryRect(left, top, width, height, biome, shade)
+            val basinW = width * 0.54f
+            val basinH = height * 0.24f
+            val bx = left + (width - basinW) * 0.5f
+            val by = top + height * 0.56f
+            drawRoundRect(
+                color = lerp(biome.fogTint, biome.wallPrimary, shade),
+                topLeft = Offset(bx, by),
+                size = Size(basinW, basinH),
+                cornerRadius = CornerRadius(8f, 8f)
             )
-            drawCircle(
-                color = Color(0xFFE0AAFF).copy(alpha = 0.7f * shade),
-                radius = width * 0.12f,
-                center = Offset(left + width * 0.5f, top + height * 0.56f)
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(tokens.accentSecondary.copy(alpha = 0.9f * shade), tokens.manaAccent.copy(alpha = 0.5f * shade)),
+                    startY = top + height * 0.32f,
+                    endY = by + basinH * 0.4f
+                ),
+                topLeft = Offset(left + width * 0.46f, top + height * 0.32f),
+                size = Size(width * 0.08f, by - (top + height * 0.32f) + 6f)
+            )
+            drawOval(
+                color = tokens.accentSecondary.copy(alpha = 0.78f * shade),
+                topLeft = Offset(bx + 6f, by + 3f),
+                size = Size(basinW - 12f, basinH * 0.42f)
             )
         }
         TileType.STAIRS_DOWN, TileType.STAIRS_UP -> {
-            val stepColor = Color(0xFF565A64).copy(alpha = shade)
-            for (s in 0..3) {
-                val stepW = width * (0.68f - s * 0.1f)
-                val stepH = height * 0.09f
-                val sy = if (tile.type == TileType.STAIRS_DOWN) top + height * (0.56f + s * 0.09f) else top + height * (0.74f - s * 0.11f)
-                drawRect(stepColor, Offset(left + (width - stepW) * 0.5f, sy), Size(stepW, stepH))
+            val steps = 5
+            for (s in 0 until steps) {
+                val frac = s / steps.toFloat()
+                val sy = if (tile.type == TileType.STAIRS_DOWN) {
+                    top + height * (0.58f + frac * 0.38f)
+                } else {
+                    top + height * (0.48f - frac * 0.34f)
+                }
+                val stepColor = lerp(biome.fogTint, if (tile.type == TileType.STAIRS_DOWN) tokens.accentPrimary else tokens.manaAccent, shade * (0.85f - frac * 0.35f))
+                drawRect(stepColor, Offset(left + width * (0.10f + frac * 0.06f), sy), Size(width * (0.80f - frac * 0.12f), height * 0.08f))
             }
         }
-        else -> Unit
+        TileType.PIT -> {
+            if (tile.pitOpen) {
+                drawOval(
+                    color = tokens.screenBg,
+                    topLeft = Offset(left + width * 0.14f, top + height * 0.74f),
+                    size = Size(width * 0.72f, height * 0.22f)
+                )
+                drawOval(
+                    color = (if (revealSecrets) tokens.danger else biome.mortar).copy(alpha = 0.85f),
+                    topLeft = Offset(left + width * 0.14f, top + height * 0.74f),
+                    size = Size(width * 0.72f, height * 0.22f),
+                    style = Stroke(width = 2.2f)
+                )
+            }
+        }
+        TileType.TELEPORTER -> {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(tokens.accentSecondary.copy(alpha = 0.10f), tokens.manaAccent.copy(alpha = 0.32f * shade), tokens.accentSecondary.copy(alpha = 0.10f)),
+                    startY = top,
+                    endY = top + height
+                ),
+                topLeft = Offset(left + width * 0.16f, top + height * 0.08f),
+                size = Size(width * 0.68f, height * 0.84f)
+            )
+        }
+        TileType.FLOOR -> Unit
+    }
+}
+
+private fun DrawScope.drawFloorItemSilhouette(
+    item: Item,
+    center: Offset,
+    scale: Float,
+    shade: Float,
+    tokens: ResolvedThemeTokens,
+    biome: ResolvedBiome
+) {
+    val s = 10f * scale
+    // Ground contact shadow
+    drawOval(
+        color = tokens.screenBg.copy(alpha = 0.55f),
+        topLeft = Offset(center.x - s * 1.1f, center.y + s * 0.25f),
+        size = Size(s * 2.2f, s * 0.65f)
+    )
+    when {
+        item.id == "relic_echo_crown" -> {
+            val crownPath = Path().apply {
+                moveTo(center.x - s, center.y + s * 0.3f)
+                lineTo(center.x - s, center.y - s * 0.6f)
+                lineTo(center.x - s * 0.4f, center.y - s * 0.1f)
+                lineTo(center.x, center.y - s * 0.9f)
+                lineTo(center.x + s * 0.4f, center.y - s * 0.1f)
+                lineTo(center.x + s, center.y - s * 0.6f)
+                lineTo(center.x + s, center.y + s * 0.3f)
+                close()
+            }
+            drawPath(crownPath, color = tokens.accentPrimary.copy(alpha = shade))
+        }
+        item.category == ItemCategory.WEAPON -> {
+            drawLine(tokens.textPrimary.copy(alpha = shade), Offset(center.x - s * 0.9f, center.y + s * 0.2f), Offset(center.x + s * 0.9f, center.y - s * 0.7f), strokeWidth = 3f * scale)
+            drawLine(tokens.accentPrimary.copy(alpha = shade), Offset(center.x - s * 0.6f, center.y - s * 0.25f), Offset(center.x - s * 0.1f, center.y + s * 0.35f), strokeWidth = 2.5f * scale)
+        }
+        item.category == ItemCategory.KEY -> {
+            drawCircle(tokens.accentPrimary.copy(alpha = shade), radius = s * 0.42f, center = Offset(center.x - s * 0.45f, center.y - s * 0.1f), style = Stroke(width = 2.2f * scale))
+            drawLine(tokens.accentPrimary.copy(alpha = shade), Offset(center.x - s * 0.05f, center.y - s * 0.1f), Offset(center.x + s * 0.85f, center.y - s * 0.1f), strokeWidth = 2.4f * scale)
+            drawLine(tokens.accentPrimary.copy(alpha = shade), Offset(center.x + s * 0.55f, center.y - s * 0.1f), Offset(center.x + s * 0.55f, center.y + s * 0.35f), strokeWidth = 2f * scale)
+        }
+        item.category == ItemCategory.POTION || item.category == ItemCategory.FLASK -> {
+            val fill = if (item.category == ItemCategory.POTION) tokens.success else tokens.textMuted
+            drawCircle(fill.copy(alpha = shade), radius = s * 0.55f, center = Offset(center.x, center.y))
+            drawRect(tokens.textPrimary.copy(alpha = shade), Offset(center.x - s * 0.22f, center.y - s * 0.92f), Size(s * 0.44f, s * 0.42f))
+        }
+        item.category == ItemCategory.TORCH -> {
+            drawLine(biome.trimAccent.copy(alpha = shade), Offset(center.x - s * 0.5f, center.y + s * 0.35f), Offset(center.x + s * 0.4f, center.y - s * 0.45f), strokeWidth = 3.2f * scale)
+            drawCircle(biome.torchGlow.copy(alpha = shade), radius = s * 0.42f, center = Offset(center.x + s * 0.5f, center.y - s * 0.55f))
+        }
+        else -> {
+            drawRoundRect(
+                color = biome.trimAccent.copy(alpha = shade),
+                topLeft = Offset(center.x - s * 0.65f, center.y - s * 0.45f),
+                size = Size(s * 1.3f, s * 0.9f),
+                cornerRadius = CornerRadius(4f, 4f)
+            )
+        }
     }
 }
 
@@ -396,46 +773,61 @@ private fun DrawScope.drawMonsterSprite(
     bottomY: Float,
     maxWidth: Float,
     maxHeight: Float,
-    shade: Float
+    breatheOffset: Float,
+    shade: Float,
+    tokens: ResolvedThemeTokens,
+    biome: ResolvedBiome
 ) {
-    val bodyW = maxWidth * 0.58f
-    val bodyH = maxHeight * 0.52f
-    val bodyTop = bottomY - bodyH - maxHeight * 0.14f
+    val bodyW = maxWidth * 0.72f
+    val bodyH = maxHeight * 0.72f
+    val topY = bottomY - bodyH - 8f + breatheOffset
 
-    val (bodyColor, headColor, eyeColor) = when (monster.kind) {
-        "crawler" -> Triple(Color(0xFF4D7C4F), Color(0xFF669B69), Color(0xFFFFE066))
-        "wraith" -> Triple(Color(0xFF4A3D7A), Color(0xFF7C6BC4), Color(0xFF5CE1E6))
-        "golem" -> Triple(Color(0xFF8C6E4F), Color(0xFFA88966), Color(0xFFFF9F1C))
-        "warden" -> Triple(Color(0xFF7A2838), Color(0xFFB53B4E), Color(0xFFFFD166))
-        else -> Triple(Color(0xFF7B8394), Color(0xFF8F98AA), Color(0xFFFF4D4D))
-    }
-
-    // Armored torso & shoulders
-    drawRect(
-        color = bodyColor.copy(alpha = shade),
-        topLeft = Offset(centerX - bodyW * 0.5f, bodyTop),
-        size = Size(bodyW, bodyH)
-    )
-    // Helm + glowing eyes
-    val headR = bodyW * 0.34f
-    val headY = bodyTop - headR * 0.85f
-    drawCircle(headColor.copy(alpha = shade), radius = headR, center = Offset(centerX, headY))
-    drawCircle(eyeColor, radius = headR * 0.18f, center = Offset(centerX - headR * 0.32f, headY))
-    drawCircle(eyeColor, radius = headR * 0.18f, center = Offset(centerX + headR * 0.32f, headY))
-
-    // Blade raised on right side
-    drawRect(
-        color = Color(0xFFD6E0EC).copy(alpha = shade),
-        topLeft = Offset(centerX + bodyW * 0.52f, bodyTop - bodyH * 0.28f),
-        size = Size(bodyW * 0.14f, bodyH * 0.88f)
+    // Ground shadow
+    drawOval(
+        color = tokens.screenBg.copy(alpha = 0.6f),
+        topLeft = Offset(centerX - bodyW * 0.58f, bottomY - 12f),
+        size = Size(bodyW * 1.16f, 16f)
     )
 
-    // Floating HP bar when damaged
-    if (monster.hp < monster.maxHp) {
-        val barW = maxWidth * 0.72f
-        val barH = 6f
-        val hpFrac = (monster.hp.toFloat() / monster.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
-        drawRect(Color(0xFF1F1215), Offset(centerX - barW * 0.5f, headY - headR - 14f), Size(barW, barH))
-        drawRect(Color(0xFFE53935), Offset(centerX - barW * 0.5f, headY - headR - 14f), Size(barW * hpFrac, barH))
+    val (primary, secondary, eyeColor) = when (monster.kind) {
+        "crawler" -> Triple(tokens.success, biome.wallSecondary, tokens.accentPrimary)
+        "wraith" -> Triple(tokens.accentSecondary, tokens.manaAccent, tokens.textPrimary)
+        "golem" -> Triple(biome.wallPrimary, biome.trimAccent, tokens.danger)
+        "warden" -> Triple(tokens.accentPrimary, tokens.danger, tokens.textPrimary)
+        else -> Triple(biome.wallPrimary, biome.mortar, tokens.danger)
     }
+
+    // Layered torso & pauldrons
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(primary.copy(alpha = shade), secondary.copy(alpha = shade)),
+            startY = topY + bodyH * 0.22f,
+            endY = bottomY - 8f
+        ),
+        topLeft = Offset(centerX - bodyW * 0.46f, topY + bodyH * 0.24f),
+        size = Size(bodyW * 0.92f, bodyH * 0.74f),
+        cornerRadius = CornerRadius(14f, 14f)
+    )
+
+    // Crown / helm / head
+    val headR = bodyW * 0.27f
+    val headCenter = Offset(centerX, topY + headR + 2f)
+    drawCircle(primary.copy(alpha = shade), radius = headR, center = headCenter)
+    if (monster.kind == "warden") {
+        // Horned crown crest
+        drawLine(tokens.accentPrimary.copy(alpha = shade), Offset(centerX - headR, headCenter.y - headR * 0.4f), Offset(centerX - headR * 1.35f, headCenter.y - headR * 1.3f), strokeWidth = 3.5f)
+        drawLine(tokens.accentPrimary.copy(alpha = shade), Offset(centerX + headR, headCenter.y - headR * 0.4f), Offset(centerX + headR * 1.35f, headCenter.y - headR * 1.3f), strokeWidth = 3.5f)
+    }
+
+    // Glowing eyes
+    drawCircle(eyeColor, radius = (headR * 0.20f).coerceAtLeast(2.5f), center = Offset(centerX - headR * 0.38f, headCenter.y))
+    drawCircle(eyeColor, radius = (headR * 0.20f).coerceAtLeast(2.5f), center = Offset(centerX + headR * 0.38f, headCenter.y))
+
+    // Framed HP bar
+    val hpFrac = (monster.hp.toFloat() / monster.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val barW = bodyW * 0.95f
+    val barLeft = centerX - barW * 0.5f
+    val barTop = (topY - 12f).coerceAtLeast(4f)
+    drawRoundRect(tokens.screenBg.copy(alpha = 0.85f), Offset(barLeft, barTop), Size(barW, 7f), CornerRadius(3f, 3f))
+    drawRoundRect(tokens.danger, Offset(barLeft + 1f, barTop + 1f), Size((barW - 2f) * hpFrac, 5f), CornerRadius(2f, 2f))
 }

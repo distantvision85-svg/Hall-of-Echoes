@@ -1,11 +1,14 @@
 package com.hallofechoes.game.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -17,6 +20,11 @@ import com.hallofechoes.game.engine.SoundEvent
 
 @Composable
 fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {}) {
+    val bp = LocalUiBlueprint.current
+    val tokens = bp.tokens
+    val touchH = bp.layout.minTouchTargetDp.dp
+    val gap = bp.layout.minControlGapDp.dp
+
     val state by viewModel.state.collectAsState()
     val isMuted by viewModel.isMuted.collectAsState()
     val saveSlots by viewModel.saveSlots.collectAsState()
@@ -28,6 +36,9 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     var showAutomap by remember { mutableStateOf(false) }
     var showSaveSlots by remember { mutableStateOf(false) }
     var inspectedChampIndex by remember { mutableStateOf<Int?>(null) }
+
+    val activeIdx = state.activeCasterIndex.coerceIn(0, state.champions.lastIndex.coerceAtLeast(0))
+    val activeChamp = state.champions.getOrNull(activeIdx)
 
     LaunchedEffect(state.soundSeq) {
         if (state.soundSeq > 0L) {
@@ -50,17 +61,14 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
         )
     }
 
-    if (showSpellbook) {
-        val caster = state.champions.getOrNull(state.activeCasterIndex.coerceIn(0, state.champions.lastIndex.coerceAtLeast(0)))
-        if (caster != null) {
-            SpellbookDialog(
-                caster = caster,
-                infiniteMana = state.cheats.infiniteMana,
-                onQueueSpell = { power, seq -> viewModel.queueSpellRunes(power, seq) },
-                onCastSpell = { power, seq -> viewModel.queueAndCastSpell(power, seq) },
-                onDismiss = { showSpellbook = false }
-            )
-        }
+    if (showSpellbook && activeChamp != null) {
+        SpellbookDialog(
+            caster = activeChamp,
+            infiniteMana = state.cheats.infiniteMana,
+            onQueueSpell = { power, seq -> viewModel.queueSpellRunes(power, seq) },
+            onCastSpell = { power, seq -> viewModel.queueAndCastSpell(power, seq) },
+            onDismiss = { showSpellbook = false }
+        )
     }
 
     if (showAutomap) {
@@ -96,14 +104,14 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     if (partyFallen) {
         AlertDialog(
             onDismissRequest = {},
-            containerColor = Color(0xFF1F1418),
+            containerColor = tokens.modalCard,
             title = {
-                Text("Your Party Has Fallen", color = Color(0xFFFF6B6B), fontWeight = FontWeight.Bold)
+                Text("Your Party Has Fallen", color = tokens.danger, fontWeight = FontWeight.Bold)
             },
             text = {
                 Text(
                     "Silence claims the Hall of Echoes. Load a saved slot or begin a fresh expedition.",
-                    color = Color(0xFFDCE2EC),
+                    color = tokens.textPrimary,
                     fontSize = 13.sp
                 )
             },
@@ -129,86 +137,123 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF121318))
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .background(tokens.shellBg)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(gap)
     ) {
-        // 1. Top Party Status Strip (supports up to 4 champions)
+        // 1. Selectable Party Strip (clean >= 56dp tap targets, zero cramped mini-buttons)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(gap)
         ) {
             state.champions.forEachIndexed { idx, champ ->
-                val isSelected = idx == state.activeCasterIndex
+                val isSelected = idx == activeIdx
+                val hpFrac = (champ.hp.toFloat() / champ.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+                val mpFrac = (champ.mana.toFloat() / champ.maxMana.coerceAtLeast(1)).coerceIn(0f, 1f)
                 Card(
                     onClick = { viewModel.selectCaster(idx) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 56.dp),
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) tokens.accentPrimary else tokens.borderColor
+                    ),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected) Color(0xFF28354A) else Color(0xFF1E2028)
+                        containerColor = if (isSelected) tokens.activeRowBg else tokens.surfaceBg
                     )
                 ) {
-                    Column(Modifier.padding(6.dp)) {
-                        Text(champ.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-                        Text("HP ${champ.hp}/${champ.maxHp}", color = Color(0xFFFF6B6B), fontSize = 10.sp)
-                        Text("MP ${champ.mana}/${champ.maxMana}", color = Color(0xFF6BB5FF), fontSize = 10.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-                            Button(
-                                onClick = { viewModel.attack(idx) },
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                modifier = Modifier.height(26.dp)
-                            ) { Text("Hit", fontSize = 10.sp) }
-                            OutlinedButton(
-                                onClick = { inspectedChampIndex = idx },
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                modifier = Modifier.height(26.dp)
-                            ) { Text("Bag", fontSize = 10.sp) }
+                    Column(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            text = champ.name,
+                            color = if (champ.isAlive) tokens.textPrimary else tokens.danger,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(tokens.screenBg)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(hpFrac)
+                                    .background(tokens.danger)
+                            )
                         }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(tokens.screenBg)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(mpFrac)
+                                    .background(tokens.manaAccent)
+                            )
+                        }
+                        Text(
+                            text = "${champ.hp}/${champ.maxHp} · ${champ.mana}MP",
+                            color = tokens.textMuted,
+                            fontSize = 9.sp,
+                            maxLines = 1
+                        )
                     }
                 }
             }
         }
 
-        // 2. First-Person 2.5D Viewport
-        DungeonViewport(state = state, onInteract = { viewModel.interact() })
+        // 2. Proportional First-Person 2.5D Viewport (34-40% screen allocation, zero clipping)
+        DungeonViewport(
+            state = state,
+            onInteract = { viewModel.interact() },
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 180.dp)
+        )
 
-        // Contextual prompts
-        if (mirrorAhead != null) {
-            Button(
+        // 3. Single Prioritized Contextual Banner (48dp target, never crowds layout)
+        when {
+            mirrorAhead != null -> Button(
                 onClick = { viewModel.interact() },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().height(touchH)
             ) {
-                Text("Awaken Echo: ${mirrorAhead.champion.name} (${mirrorAhead.champion.title})")
+                Text("Awaken Echo: ${mirrorAhead.champion.name} (${mirrorAhead.champion.title})", maxLines = 1)
             }
-        }
-
-        if (fountainAhead) {
-            FilledTonalButton(
+            fountainAhead -> FilledTonalButton(
                 onClick = { viewModel.interact() },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().height(touchH)
             ) {
-                Text("Drink from Crystal Fountain (Restores Water & HP)")
+                Text("Drink from Crystal Fountain", maxLines = 1)
             }
-        }
-
-        if (feetLoot.isNotEmpty()) {
-            val firstLoot = feetLoot.first().item
-            val extra = if (feetLoot.size > 1) " (+${feetLoot.size - 1} more)" else ""
-            FilledTonalButton(
-                onClick = { viewModel.pickupFloorItem() },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Take: ${firstLoot.name}$extra")
+            feetLoot.isNotEmpty() -> {
+                val firstLoot = feetLoot.first().item
+                val extra = if (feetLoot.size > 1) " (+${feetLoot.size - 1})" else ""
+                FilledTonalButton(
+                    onClick = { viewModel.pickupFloorItem() },
+                    modifier = Modifier.fillMaxWidth().height(touchH)
+                ) {
+                    Text("Take: ${firstLoot.name}$extra", maxLines = 1)
+                }
             }
-        }
-
-        if (state.hasWon) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF2D2514)),
+            state.hasWon -> Card(
+                colors = CardDefaults.cardColors(containerColor = tokens.elevatedSurfaceBg),
+                border = BorderStroke(1.dp, tokens.accentPrimary),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    "VICTORY — Crown of Echoes Claimed! Keep exploring or save your party.",
-                    color = Color(0xFFFFD166),
+                    "VICTORY — Crown of Echoes Claimed!",
+                    color = tokens.accentPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(8.dp)
@@ -216,17 +261,19 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             }
         }
 
-        // 3. Message Log + Active Spell Buff Badges
+        // 4. Compact Event Log + Active Buff Badges
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = state.messageLog.lastOrNull().orEmpty(),
-                color = Color(0xFFDCE2EC),
-                fontSize = 13.sp,
+                color = tokens.textPrimary,
+                fontSize = 12.sp,
+                maxLines = 1,
                 modifier = Modifier.weight(1f)
             )
             if (state.partyShieldTicks > 0 || state.trueSightTicks > 0) {
@@ -236,103 +283,123 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 }.joinToString(" · ")
                 Text(
                     text = badges,
-                    color = Color(0xFF5CE1E6),
+                    color = tokens.accentSecondary,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 11.sp
                 )
             }
         }
 
-        // 4. Rune Spellcaster Row
+        // 5. Primary Champion & Spell Action Row (4 controls, 48dp height)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(gap)
         ) {
-            (nextRow?.runes ?: emptyList()).forEach { rune ->
-                FilledTonalButton(
-                    onClick = { viewModel.tapRune(rune) },
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(rune, fontSize = 11.sp)
-                }
+            Button(
+                onClick = { viewModel.attack(activeIdx) },
+                enabled = activeChamp?.isAlive == true,
+                contentPadding = PaddingValues(horizontal = 6.dp),
+                modifier = Modifier.weight(1f).height(touchH)
+            ) {
+                Text("Strike", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
-        }
-
-        // 5. Utility & Cast Bar (2 compact rows for clean ergonomics on all screens)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
+            OutlinedButton(
+                onClick = { inspectedChampIndex = activeIdx },
+                enabled = activeChamp != null,
+                contentPadding = PaddingValues(horizontal = 6.dp),
+                modifier = Modifier.weight(1f).height(touchH)
+            ) {
+                Text("Bag", fontSize = 12.sp, maxLines = 1)
+            }
             Button(
                 onClick = { viewModel.castSpell() },
                 enabled = state.queuedRunes.size >= 2,
                 contentPadding = PaddingValues(horizontal = 6.dp),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1.4f).height(touchH)
             ) {
-                Text(
-                    "Cast: ${state.queuedRunes.joinToString(" ").ifEmpty { "Runes" }}",
-                    fontSize = 11.sp,
-                    maxLines = 1
-                )
+                val label = state.queuedRunes.joinToString(" ").ifEmpty { "Cast" }
+                Text(label, fontSize = 11.sp, maxLines = 1)
             }
-            OutlinedButton(onClick = { showSpellbook = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                Text("Tome", fontSize = 11.sp)
-            }
-            OutlinedButton(onClick = { viewModel.clearRunes() }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                Text("Clr", fontSize = 11.sp)
-            }
-            OutlinedButton(onClick = { showAutomap = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                Text("Map", fontSize = 11.sp)
+            OutlinedButton(
+                onClick = {
+                    if (state.queuedRunes.isNotEmpty()) viewModel.clearRunes() else showSpellbook = true
+                },
+                contentPadding = PaddingValues(horizontal = 6.dp),
+                modifier = Modifier.weight(1f).height(touchH)
+            ) {
+                Text(if (state.queuedRunes.isNotEmpty()) "Clear" else "Tome", fontSize = 12.sp, maxLines = 1)
             }
         }
 
+        // 6. Ergonomic 2x3 Rune Grid (max 3 per row, 48dp targets)
+        val runes = nextRow?.runes ?: emptyList()
+        if (runes.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                runes.chunked(3).forEach { rowRunes ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(gap)
+                    ) {
+                        rowRunes.forEach { rune ->
+                            FilledTonalButton(
+                                onClick = { viewModel.tapRune(rune) },
+                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                modifier = Modifier.weight(1f).height(touchH)
+                            ) {
+                                Text(rune, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 7. Utility Row (5 controls max, 48dp height)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(gap)
         ) {
             OutlinedButton(
-                onClick = { viewModel.toggleSleep() },
-                contentPadding = PaddingValues(horizontal = 6.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(if (state.isSleeping) "Wake" else "Camp", fontSize = 11.sp)
-            }
-            OutlinedButton(
-                onClick = { showCheatMenu = true },
-                contentPadding = PaddingValues(horizontal = 6.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                val badge = if (state.cheats.activeCount > 0) " (${state.cheats.activeCount})" else ""
-                Text("Cheats$badge", fontSize = 11.sp)
-            }
+                onClick = { showAutomap = true },
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                modifier = Modifier.weight(1f).height(touchH)
+            ) { Text("Map", fontSize = 11.sp, maxLines = 1) }
             OutlinedButton(
                 onClick = { viewModel.toggleMute() },
-                contentPadding = PaddingValues(horizontal = 6.dp),
-                modifier = Modifier.weight(1f)
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                modifier = Modifier.weight(1f).height(touchH)
+            ) { Text(if (isMuted) "Muted" else "SFX", fontSize = 11.sp, maxLines = 1) }
+            OutlinedButton(
+                onClick = { viewModel.toggleSleep() },
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                modifier = Modifier.weight(1f).height(touchH)
+            ) { Text(if (state.isSleeping) "Wake" else "Camp", fontSize = 11.sp, maxLines = 1) }
+            OutlinedButton(
+                onClick = { showCheatMenu = true },
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                modifier = Modifier.weight(1f).height(touchH)
             ) {
-                Text(if (isMuted) "Muted" else "SFX", fontSize = 11.sp)
+                val badge = if (state.cheats.activeCount > 0) " (${state.cheats.activeCount})" else ""
+                Text("Cheat$badge", fontSize = 11.sp, maxLines = 1)
             }
             OutlinedButton(
                 onClick = { showSaveSlots = true },
-                contentPadding = PaddingValues(horizontal = 6.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Saves", fontSize = 11.sp)
-            }
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                modifier = Modifier.weight(1f).height(touchH)
+            ) { Text("Saves", fontSize = 11.sp, maxLines = 1) }
         }
 
-        // 6. Classic 6-Button Movement Pad
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { viewModel.turnLeft() }, modifier = Modifier.weight(1f)) { Text("Turn L") }
-                Button(onClick = { viewModel.moveForward() }, modifier = Modifier.weight(1f)) { Text("Forward") }
-                Button(onClick = { viewModel.turnRight() }, modifier = Modifier.weight(1f)) { Text("Turn R") }
+        // 8. Classic 6-Button Movement Pad (3 per row, 48dp height)
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                Button(onClick = { viewModel.turnLeft() }, modifier = Modifier.weight(1f).height(touchH)) { Text("Turn L") }
+                Button(onClick = { viewModel.moveForward() }, modifier = Modifier.weight(1f).height(touchH)) { Text("Forward") }
+                Button(onClick = { viewModel.turnRight() }, modifier = Modifier.weight(1f).height(touchH)) { Text("Turn R") }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { viewModel.strafeLeft() }, modifier = Modifier.weight(1f)) { Text("Left") }
-                Button(onClick = { viewModel.moveBackward() }, modifier = Modifier.weight(1f)) { Text("Back") }
-                Button(onClick = { viewModel.strafeRight() }, modifier = Modifier.weight(1f)) { Text("Right") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                Button(onClick = { viewModel.strafeLeft() }, modifier = Modifier.weight(1f).height(touchH)) { Text("Left") }
+                Button(onClick = { viewModel.moveBackward() }, modifier = Modifier.weight(1f).height(touchH)) { Text("Back") }
+                Button(onClick = { viewModel.strafeRight() }, modifier = Modifier.weight(1f).height(touchH)) { Text("Right") }
             }
         }
     }

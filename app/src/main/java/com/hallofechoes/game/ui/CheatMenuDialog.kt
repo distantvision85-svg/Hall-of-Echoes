@@ -19,11 +19,15 @@ fun CheatMenuDialog(
     onRestoreParty: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val tokens = LocalUiBlueprint.current.tokens
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = tokens.modalCard,
         title = {
             Text(
                 text = "Arcane Cheat Menu (${cheats.activeCount} active)",
+                color = tokens.accentPrimary,
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp
             )
@@ -67,17 +71,17 @@ fun CheatMenuDialog(
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = onRestoreParty,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
                     Text("Full Party Heal & Restore")
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text("Done", color = tokens.accentPrimary) }
         },
         dismissButton = {
-            TextButton(onClick = { onUpdate { CheatConfig() } }) { Text("Reset All") }
+            TextButton(onClick = { onUpdate { CheatConfig() } }) { Text("Reset All", color = tokens.textMuted) }
         }
     )
 }
@@ -89,6 +93,7 @@ private fun CheatToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val tokens = LocalUiBlueprint.current.tokens
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -97,8 +102,8 @@ private fun CheatToggleRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(title, fontWeight = FontWeight.Medium, fontSize = 14.sp)
-            Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, color = tokens.textPrimary, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+            Text(subtitle, fontSize = 12.sp, color = tokens.textMuted)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }

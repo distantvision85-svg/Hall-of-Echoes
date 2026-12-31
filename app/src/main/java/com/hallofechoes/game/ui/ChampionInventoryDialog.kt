@@ -7,7 +7,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -22,13 +21,16 @@ fun ChampionInventoryDialog(
     onDrop: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val tokens = LocalUiBlueprint.current.tokens
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = tokens.modalCard,
         title = {
             Column {
-                Text("${champion.name} — ${champion.title}", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("${champion.name} — ${champion.title}", color = tokens.accentPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 val loadText = String.format("%.1f / %.1f kg%s", champion.totalLoadKg(), champion.maxCarryKg(), if (champion.isOverburdened()) " (HEAVY)" else "")
-                Text("DEF ${champion.totalDefense()}  •  Load $loadText", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("DEF ${champion.totalDefense()}  •  Load $loadText", fontSize = 12.sp, color = tokens.textMuted)
             }
         },
         text = {
@@ -39,27 +41,26 @@ fun ChampionInventoryDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Vitals & Survival
-                Text("HP ${champion.hp}/${champion.maxHp}  •  STA ${champion.stamina}/${champion.maxStamina}  •  MP ${champion.mana}/${champion.maxMana}", fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text("Food ${champion.food}/1024  •  Water ${champion.water}/1024", fontSize = 12.sp)
+                Text("HP ${champion.hp}/${champion.maxHp}  •  STA ${champion.stamina}/${champion.maxStamina}  •  MP ${champion.mana}/${champion.maxMana}", color = tokens.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("Food ${champion.food}/1024  •  Water ${champion.water}/1024", color = tokens.textMuted, fontSize = 12.sp)
 
                 if (champion.wounds.isNotEmpty()) {
                     Text(
                         text = "Wounds: ${champion.wounds.joinToString(", ") { it.name }}",
-                        color = Color(0xFFFF6B6B),
+                        color = tokens.danger,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
 
-                // 4 Skill Ranks
                 Text(
                     text = "Skills: FTR ${champion.skillLevel(SkillClass.FIGHTER)} • NIN ${champion.skillLevel(SkillClass.NINJA)} • PRI ${champion.skillLevel(SkillClass.PRIEST)} • WIZ ${champion.skillLevel(SkillClass.WIZARD)}",
+                    color = tokens.textMuted,
                     fontSize = 12.sp
                 )
 
-                HorizontalDivider()
-                Text("Equipped Gear", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                HorizontalDivider(color = tokens.borderColor)
+                Text("Equipped Gear", color = tokens.accentPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 for (slot in EquipmentSlot.entries) {
                     val equipped = champion.equippedItem(slot)
                     Row(
@@ -67,19 +68,19 @@ fun ChampionInventoryDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("${slot.name}: ${equipped?.name ?: "Empty"}", fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text("${slot.name}: ${equipped?.name ?: "Empty"}", color = tokens.textPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
                         if (equipped != null) {
                             TextButton(onClick = { onUnequip(slot) }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                                Text("Stow", fontSize = 11.sp)
+                                Text("Stow", color = tokens.accentSecondary, fontSize = 11.sp)
                             }
                         }
                     }
                 }
 
-                HorizontalDivider()
-                Text("Backpack (${champion.backpack.size})", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                HorizontalDivider(color = tokens.borderColor)
+                Text("Backpack (${champion.backpack.size})", color = tokens.accentPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 if (champion.backpack.isEmpty()) {
-                    Text("Backpack is empty.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Backpack is empty.", fontSize = 12.sp, color = tokens.textMuted)
                 } else {
                     champion.backpack.forEachIndexed { idx, item ->
                         Row(
@@ -88,20 +89,20 @@ fun ChampionInventoryDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(item.name, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                Text("${item.category.name} • ${item.weightKg} kg", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(item.name, color = tokens.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text("${item.category.name} • ${item.weightKg} kg", fontSize = 11.sp, color = tokens.textMuted)
                             }
                             if (item.category in setOf(ItemCategory.FOOD, ItemCategory.WATER, ItemCategory.POTION)) {
                                 TextButton(onClick = { onConsume(idx) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                                    Text("Use", fontSize = 11.sp)
+                                    Text("Use", color = tokens.success, fontSize = 11.sp)
                                 }
                             } else if (GameEngine.isEquippable(item)) {
                                 TextButton(onClick = { onEquip(idx) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                                    Text("Equip", fontSize = 11.sp)
+                                    Text("Equip", color = tokens.accentSecondary, fontSize = 11.sp)
                                 }
                             }
                             TextButton(onClick = { onDrop(idx) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                                Text("Drop", fontSize = 11.sp)
+                                Text("Drop", color = tokens.danger, fontSize = 11.sp)
                             }
                         }
                     }
@@ -109,7 +110,7 @@ fun ChampionInventoryDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text("Close", color = tokens.accentPrimary) }
         }
     )
 }

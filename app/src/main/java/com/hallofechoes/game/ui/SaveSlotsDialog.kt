@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,13 +27,17 @@ fun SaveSlotsDialog(
     allowSave: Boolean = true,
     onReturnToTitle: (() -> Unit)? = null
 ) {
+    val bp = LocalUiBlueprint.current
+    val tokens = bp.tokens
+    val touchH = bp.layout.minTouchTargetDp.dp
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1A1D24),
+        containerColor = tokens.modalCard,
         title = {
             Text(
-                "Expedition Saves",
-                color = Color(0xFFFFD166),
+                "Expedition Menu & Saves",
+                color = tokens.accentPrimary,
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp
             )
@@ -43,23 +46,23 @@ fun SaveSlotsDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 slots.forEach { slot ->
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF222733)),
+                        colors = CardDefaults.cardColors(containerColor = tokens.elevatedSurfaceBg),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier.padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
                                 "Slot ${slot.slotNumber}: ${slot.floorName}",
-                                color = Color.White,
+                                color = tokens.textPrimary,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp
                             )
                             if (slot.exists) {
                                 Text(
                                     "Party: ${slot.partySize} · Tick ${slot.tick}",
-                                    color = Color(0xFF9FB0C7),
+                                    color = tokens.textMuted,
                                     fontSize = 11.sp
                                 )
                             }
@@ -73,12 +76,10 @@ fun SaveSlotsDialog(
                                             onSaveSlot(slot.slotNumber)
                                             onDismiss()
                                         },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(30.dp)
+                                        contentPadding = PaddingValues(horizontal = 8.dp),
+                                        modifier = Modifier.weight(1f).height(touchH)
                                     ) {
-                                        Text("Save", fontSize = 11.sp)
+                                        Text("Save", fontSize = 12.sp)
                                     }
                                 }
                                 OutlinedButton(
@@ -87,20 +88,18 @@ fun SaveSlotsDialog(
                                         onDismiss()
                                     },
                                     enabled = slot.exists,
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(30.dp)
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                    modifier = Modifier.weight(1f).height(touchH)
                                 ) {
-                                    Text("Load", fontSize = 11.sp)
+                                    Text("Load", fontSize = 12.sp)
                                 }
                                 OutlinedButton(
                                     onClick = { onDeleteSlot(slot.slotNumber) },
                                     enabled = slot.exists,
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                    modifier = Modifier.height(30.dp)
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                    modifier = Modifier.height(touchH)
                                 ) {
-                                    Text("Del", fontSize = 11.sp, color = Color(0xFFFF6B6B))
+                                    Text("Del", fontSize = 12.sp, color = tokens.danger)
                                 }
                             }
                         }
@@ -112,9 +111,9 @@ fun SaveSlotsDialog(
                         onNewGame()
                         onDismiss()
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().height(touchH)
                 ) {
-                    Text("Start New Expedition", color = Color(0xFFFFD166), fontSize = 12.sp)
+                    Text("Start New Expedition", color = tokens.accentPrimary, fontSize = 13.sp)
                 }
 
                 if (onReturnToTitle != null) {
@@ -123,16 +122,16 @@ fun SaveSlotsDialog(
                             onDismiss()
                             onReturnToTitle()
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().height(touchH)
                     ) {
-                        Text("Return to Title Screen", color = Color(0xFF9FB0C7), fontSize = 12.sp)
+                        Text("Return to Title Screen", color = tokens.textMuted, fontSize = 13.sp)
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = Color(0xFFFFD166))
+                Text("Close", color = tokens.accentPrimary)
             }
         }
     )

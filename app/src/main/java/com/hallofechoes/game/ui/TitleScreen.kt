@@ -24,6 +24,11 @@ fun TitleScreen(
     onLoadSlot: (Int) -> Unit,
     onDeleteSlot: (Int) -> Unit
 ) {
+    val bp = LocalUiBlueprint.current
+    val tokens = bp.tokens
+    val biome = bp.biomeForLevel(0)
+    val touchH = bp.layout.minTouchTargetDp.dp
+
     val hasAnySave = saveSlots.any { it.exists }
     var showLoadDialog by remember { mutableStateOf(false) }
     var showQuickGuide by remember { mutableStateOf(false) }
@@ -49,36 +54,33 @@ fun TitleScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0E1015))
+            .background(tokens.shellBg)
     ) {
-        // Torchlit Stone Archway Backdrop
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
             drawRect(
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFF141822), Color(0xFF0A0C10))
+                    colors = listOf(tokens.surfaceBg, tokens.screenBg)
                 )
             )
-            // Stone pillars
-            drawRect(Color(0xFF232732), Offset(w * 0.08f, h * 0.14f), Size(w * 0.14f, h * 0.72f))
-            drawRect(Color(0xFF232732), Offset(w * 0.78f, h * 0.14f), Size(w * 0.14f, h * 0.72f))
-            drawRect(Color(0xFF2A2F3D), Offset(w * 0.06f, h * 0.10f), Size(w * 0.88f, h * 0.07f))
+            drawRect(tokens.elevatedSurfaceBg, Offset(w * 0.08f, h * 0.14f), Size(w * 0.14f, h * 0.72f))
+            drawRect(tokens.elevatedSurfaceBg, Offset(w * 0.78f, h * 0.14f), Size(w * 0.14f, h * 0.72f))
+            drawRect(tokens.buttonFill, Offset(w * 0.06f, h * 0.10f), Size(w * 0.88f, h * 0.07f))
 
-            // Twin torch sconces & warm radial glow
             val leftTorch = Offset(w * 0.15f, h * 0.34f)
             val rightTorch = Offset(w * 0.85f, h * 0.34f)
             listOf(leftTorch, rightTorch).forEach { pos ->
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0x66FF9E2C), Color.Transparent),
+                        colors = listOf(biome.torchGlow.copy(alpha = 0.42f), Color.Transparent),
                         center = pos,
-                        radius = w * 0.32f
+                        radius = w * 0.34f
                     ),
-                    radius = w * 0.32f,
+                    radius = w * 0.34f,
                     center = pos
                 )
-                drawCircle(Color(0xFFFFB703), radius = 10f, center = pos)
+                drawCircle(tokens.accentPrimary, radius = 10f, center = pos)
             }
         }
 
@@ -94,7 +96,7 @@ fun TitleScreen(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "HALL OF ECHOES",
-                    color = Color(0xFFFFD166),
+                    color = tokens.accentPrimary,
                     fontSize = 32.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 3.sp,
@@ -103,7 +105,7 @@ fun TitleScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "A 5-Floor Real-Time Grid Dungeon Crawler",
-                    color = Color(0xFFB5C0D0),
+                    color = tokens.textMuted,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center
                 )
@@ -116,62 +118,56 @@ fun TitleScreen(
                 if (hasAnySave) {
                     Button(
                         onClick = onContinue,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
+                        modifier = Modifier.fillMaxWidth().height(touchH)
                     ) {
                         Text("Continue Expedition", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
                 }
                 FilledTonalButton(
                     onClick = onNewExpedition,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
+                    modifier = Modifier.fillMaxWidth().height(touchH)
                 ) {
                     Text("New Expedition", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 }
                 OutlinedButton(
                     onClick = { showLoadDialog = true },
                     enabled = hasAnySave,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
+                    modifier = Modifier.fillMaxWidth().height(touchH)
                 ) {
                     Text("Load Save Slot", fontSize = 14.sp)
                 }
                 TextButton(
                     onClick = { showQuickGuide = !showQuickGuide },
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                    modifier = Modifier.align(Alignment.CenterHorizontally).height(touchH)
                 ) {
                     Text(
                         if (showQuickGuide) "Hide Quick Guide" else "How to Play",
-                        color = Color(0xFFFFD166),
+                        color = tokens.accentPrimary,
                         fontSize = 13.sp
                     )
                 }
 
                 if (showQuickGuide) {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xDD1A1E28)),
+                        colors = CardDefaults.cardColors(containerColor = tokens.modalCard),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("• Tap viewport to flip switches, pick up loot, awaken Mirrors, or drink from Fountains.", color = Color(0xFFDCE2EC), fontSize = 11.sp)
-                            Text("• Tap Tome to browse all 16 24-Rune spells and brew potions into Empty Flasks.", color = Color(0xFFDCE2EC), fontSize = 11.sp)
-                            Text("• Tap Map for the fog-of-war automap and Cheats for the Arcane Cheat Menu.", color = Color(0xFFDCE2EC), fontSize = 11.sp)
-                            Text("• Descend 5 floors to defeat the Warden of Echoes and claim the Crown of Echoes.", color = Color(0xFFDCE2EC), fontSize = 11.sp)
+                            Text("• Tap viewport to flip switches, unlock doors, awaken Mirrors, or drink from Fountains.", color = tokens.textPrimary, fontSize = 11.sp)
+                            Text("• Tap a champion card to select them, then use Strike, Bag, Cast, or Tome.", color = tokens.textPrimary, fontSize = 11.sp)
+                            Text("• Tap Map for the fog-of-war automap and Cheat for the Arcane Cheat Menu.", color = tokens.textPrimary, fontSize = 11.sp)
+                            Text("• Descend 5 distinct biome floors to claim the Crown of Echoes.", color = tokens.textPrimary, fontSize = 11.sp)
                         }
                     }
                 }
             }
 
             Text(
-                text = "v1.0.0 · 100% Offline · Zero Network Permissions",
-                color = Color(0xFF6F7C91),
+                text = "v${bp.version} · 100% Offline · Zero Network Permissions",
+                color = tokens.textMuted,
                 fontSize = 11.sp
             )
         }
