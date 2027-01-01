@@ -20,6 +20,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hallofechoes.game.engine.DifficultyMode
 import com.hallofechoes.game.engine.RunRecords
 
 @Composable
@@ -27,7 +28,7 @@ fun TitleScreen(
     saveSlots: List<SaveSlotSummary>,
     runRecords: RunRecords = RunRecords(),
     onContinue: () -> Unit,
-    onNewExpedition: () -> Unit,
+    onNewExpedition: (DifficultyMode) -> Unit,
     onLoadSlot: (Int) -> Unit,
     onDeleteSlot: (Int) -> Unit
 ) {
@@ -40,6 +41,7 @@ fun TitleScreen(
     val hasAnySave = saveSlots.any { it.exists }
     var showLoadDialog by remember { mutableStateOf(false) }
     var showQuickGuide by remember { mutableStateOf(false) }
+    var selectedDifficulty by remember { mutableStateOf(DifficultyMode.STANDARD) }
 
     val flickerTransition = rememberInfiniteTransition(label = "titleTorchFlicker")
     val torchPulse by flickerTransition.animateFloat(
@@ -175,8 +177,11 @@ fun TitleScreen(
                         val bestCycle = if (runRecords.highestNgPlusCycle > 0) "NG+${runRecords.highestNgPlusCycle}" else "Std"
                         val fastest = runRecords.bestClearTick?.let { "${it}t" } ?: "--"
                         val featCount = runRecords.unlockedFeats.size
+                        val diffTag = if (runRecords.highestDifficultyCleared.isNotBlank() && runRecords.highestDifficultyCleared != "Standard") {
+                            " · ${runRecords.highestDifficultyCleared}"
+                        } else ""
                         val summaryText = if (runRecords.totalVictories > 0) {
-                            "Clears ${runRecords.totalVictories} · Best $bestCycle · Fastest $fastest · Feats $featCount/8"
+                            "Clears ${runRecords.totalVictories} · Best $bestCycle$diffTag · Fastest $fastest · Feats $featCount/8"
                         } else {
                             "Hall of Records · Feats $featCount/8 Unlocked"
                         }
@@ -203,11 +208,35 @@ fun TitleScreen(
                         Text("Continue Expedition", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    DifficultyMode.entries.forEach { mode ->
+                        val active = mode == selectedDifficulty
+                        FilledTonalButton(
+                            onClick = { selectedDifficulty = mode },
+                            contentPadding = PaddingValues(horizontal = 6.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = if (active) tokens.tabActiveBg else tokens.buttonFill,
+                                contentColor = if (active) tokens.accentPrimary else tokens.textMuted
+                            ),
+                            modifier = Modifier.weight(1f).height(40.dp)
+                        ) {
+                            Text(mode.label, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
                 FilledTonalButton(
-                    onClick = onNewExpedition,
+                    onClick = { onNewExpedition(selectedDifficulty) },
                     modifier = Modifier.fillMaxWidth().height(touchH)
                 ) {
-                    Text("New Expedition", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    val label = if (selectedDifficulty == DifficultyMode.STANDARD) {
+                        "New Expedition"
+                    } else {
+                        "New ${selectedDifficulty.label} Expedition"
+                    }
+                    Text(label, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 }
                 OutlinedButton(
                     onClick = { showLoadDialog = true },

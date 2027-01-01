@@ -47,6 +47,7 @@ import com.hallofechoes.game.engine.RuneMagic
 import com.hallofechoes.game.engine.SoundEvent
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlinx.coroutines.delay
 import kotlin.math.sin
 
 @Composable
@@ -175,8 +176,19 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
         )
     }
 
+    LaunchedEffect(latestFeatToast) {
+        if (latestFeatToast != null) {
+            delay(6000L)
+            viewModel.dismissFeatToast()
+        }
+    }
+
     if (showAutomap) {
-        AutomapDialog(state = state, onDismiss = { showAutomap = false })
+        AutomapDialog(
+            state = state,
+            onTogglePin = { x, y, label -> viewModel.toggleMapPin(state.currentLevelIndex, x, y, label) },
+            onDismiss = { showAutomap = false }
+        )
     }
 
     if (showCodex) {
@@ -271,13 +283,18 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
 
     inspectedChampIndex?.let { idx ->
         state.champions.getOrNull(idx)?.let { champ ->
+            val allies = state.champions.mapIndexedNotNull { i, c ->
+                if (i == idx) null else i to c.name
+            }
             ChampionInventoryDialog(
                 champion = champ,
+                partyMembers = allies,
                 onEquip = { viewModel.equipFromBackpack(idx, it) },
                 onUnequip = { viewModel.unequipToBackpack(idx, it) },
                 onConsume = { viewModel.consumeBackpackItem(idx, it) },
                 onThrow = { viewModel.throwBackpackItem(idx, it) },
                 onDrop = { viewModel.dropBackpackItem(idx, it) },
+                onTransfer = { packIdx, targetIdx -> viewModel.transferBackpackItem(idx, packIdx, targetIdx) },
                 onDismiss = { inspectedChampIndex = null }
             )
         }

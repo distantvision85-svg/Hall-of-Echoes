@@ -19,11 +19,13 @@ import com.hallofechoes.game.engine.*
 @Composable
 fun ChampionInventoryDialog(
     champion: Champion,
+    partyMembers: List<Pair<Int, String>> = emptyList(),
     onEquip: (Int) -> Unit,
     onUnequip: (EquipmentSlot) -> Unit,
     onConsume: (Int) -> Unit,
     onThrow: (Int) -> Unit,
     onDrop: (Int) -> Unit,
+    onTransfer: (backpackIndex: Int, targetChampIndex: Int) -> Unit = { _, _ -> },
     onDismiss: () -> Unit
 ) {
     val tokens = LocalUiBlueprint.current.tokens
@@ -153,43 +155,72 @@ fun ChampionInventoryDialog(
                 } else {
                     champion.backpack.forEachIndexed { idx, item ->
                         val itemArt = art.itemSprite(item)
-                        Row(
+                        val equipDelta = GameEngine.equipDeltaSummary(champion, item)
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                if (itemArt != null) {
-                                    Image(
-                                        bitmap = itemArt.bitmap,
-                                        contentDescription = item.name,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.size(28.dp)
-                                    )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    if (itemArt != null) {
+                                        Image(
+                                            bitmap = itemArt.bitmap,
+                                            contentDescription = item.name,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    }
+                                    Column {
+                                        Text(item.name, color = tokens.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                        val deltaSuffix = if (equipDelta != null) " • $equipDelta" else ""
+                                        Text(
+                                            "${item.category.name} • ${item.weightKg} kg$deltaSuffix",
+                                            fontSize = 11.sp,
+                                            color = if (equipDelta != null && equipDelta.contains("+")) tokens.accentSecondary else tokens.textMuted
+                                        )
+                                    }
                                 }
-                                Column {
-                                    Text(item.name, color = tokens.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                    Text("${item.category.name} • ${item.weightKg} kg", fontSize = 11.sp, color = tokens.textMuted)
+                                if (item.category in setOf(ItemCategory.FOOD, ItemCategory.WATER, ItemCategory.POTION)) {
+                                    TextButton(onClick = { onConsume(idx) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                                        Text("Use", color = tokens.success, fontSize = 11.sp)
+                                    }
+                                } else if (GameEngine.isEquippable(item)) {
+                                    TextButton(onClick = { onEquip(idx) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                                        Text("Equip", color = tokens.accentSecondary, fontSize = 11.sp)
+                                    }
+                                }
+                                TextButton(onClick = { onThrow(idx) }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                    Text("Throw", color = tokens.accentPrimary, fontSize = 11.sp)
+                                }
+                                TextButton(onClick = { onDrop(idx) }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                    Text("Drop", color = tokens.danger, fontSize = 11.sp)
                                 }
                             }
-                            if (item.category in setOf(ItemCategory.FOOD, ItemCategory.WATER, ItemCategory.POTION)) {
-                                TextButton(onClick = { onConsume(idx) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                                    Text("Use", color = tokens.success, fontSize = 11.sp)
+                            if (partyMembers.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(start = 36.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Pass:", color = tokens.textMuted, fontSize = 10.sp)
+                                    partyMembers.forEach { (targetIdx, targetName) ->
+                                        TextButton(
+                                            onClick = { onTransfer(idx, targetIdx) },
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(28.dp)
+                                        ) {
+                                            Text(targetName, color = tokens.accentPrimary, fontSize = 10.sp)
+                                        }
+                                    }
                                 }
-                            } else if (GameEngine.isEquippable(item)) {
-                                TextButton(onClick = { onEquip(idx) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                                    Text("Equip", color = tokens.accentSecondary, fontSize = 11.sp)
-                                }
-                            }
-                            TextButton(onClick = { onThrow(idx) }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                                Text("Throw", color = tokens.accentPrimary, fontSize = 11.sp)
-                            }
-                            TextButton(onClick = { onDrop(idx) }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                                Text("Drop", color = tokens.danger, fontSize = 11.sp)
                             }
                         }
                     }

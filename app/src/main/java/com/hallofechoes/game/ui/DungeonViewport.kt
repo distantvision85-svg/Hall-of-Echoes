@@ -558,6 +558,7 @@ fun DungeonViewport(
         // Top-right torch / camp status badge
         Text(
             text = buildString {
+                if (state.difficulty != DifficultyMode.STANDARD) append("${state.difficulty.label.take(4).uppercase()} · ")
                 if (state.newGamePlusCycle > 0) append("NG+${state.newGamePlusCycle} · ")
                 if (state.isSleeping) append("CAMPING") else append("Light ${state.effectiveLightLevel()}/6")
             },
@@ -573,7 +574,7 @@ fun DungeonViewport(
 
         // Bottom-right toggleable 5x5 Corner Radar Minimap
         if (showMinimap) {
-            val radarCells = remember(state.currentLevelIndex, state.partyX, state.partyY, state.visitedTiles, state.currentLevel.monsters) {
+            val radarCells = remember(state.currentLevelIndex, state.partyX, state.partyY, state.visitedTiles, state.currentLevel.monsters, state.mapPins) {
                 GameEngine.radarGrid(state, radius = 2)
             }
             Box(
@@ -606,6 +607,13 @@ fun DungeonViewport(
                             topLeft = Offset(gx + 0.8f, gy + 0.8f),
                             size = Size((cellW - 1.6f).coerceAtLeast(1f), (cellH - 1.6f).coerceAtLeast(1f))
                         )
+                        if (cell.hasPin && !cell.isParty) {
+                            drawCircle(
+                                color = tokens.accentPrimary,
+                                radius = (minOf(cellW, cellH) * 0.22f).coerceAtLeast(1.8f),
+                                center = Offset(gx + cellW / 2f, gy + cellH / 2f)
+                            )
+                        }
                         if (cell.hasMonster) {
                             drawCircle(
                                 color = tokens.danger,

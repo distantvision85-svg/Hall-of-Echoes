@@ -487,12 +487,25 @@ enum class ImpactVfxKind {
 }
 
 @Serializable
+enum class DifficultyMode(
+    val label: String,
+    val hpMultiplier: Double,
+    val atkMultiplier: Double,
+    val survivalDecayTicks: Long
+) {
+    STANDARD("Standard", 1.0, 1.0, 60L),
+    VETERAN("Veteran", 1.30, 1.20, 45L),
+    IRONMAN("Ironman", 1.30, 1.20, 45L)
+}
+
+@Serializable
 data class RunRecords(
     val totalVictories: Int = 0,
     val highestNgPlusCycle: Int = 0,
     val bestClearTick: Long? = null,
     val totalMonstersSlain: Int = 0,
-    val unlockedFeats: Set<String> = emptySet()
+    val unlockedFeats: Set<String> = emptySet(),
+    val highestDifficultyCleared: String = ""
 )
 
 @Serializable
@@ -530,6 +543,8 @@ data class GameState(
     val lastVfxKind: ImpactVfxKind? = null,
     val lastVfxTick: Long = -100L,
     val quickCastSpells: List<String> = listOf("Arcane Torch", "Cinder Orb", "Stone Ward"),
+    val difficulty: DifficultyMode = DifficultyMode.STANDARD,
+    val mapPins: Map<Int, Map<String, String>> = emptyMap(),
     val messageLog: List<String> = listOf("You awaken in the Hall of Echoes.")
 ) {
     val currentLevel: DungeonLevel get() = levels[currentLevelIndex]

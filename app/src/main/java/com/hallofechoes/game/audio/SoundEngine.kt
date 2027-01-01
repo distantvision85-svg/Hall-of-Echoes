@@ -42,11 +42,14 @@ class SoundEngine {
 
     fun updateBiomeAmbience(levelIndex: Int, active: Boolean) {
         synchronized(ambienceLock) {
+            val clamped = levelIndex.coerceIn(0, 4)
+            val levelChanged = activeAmbienceLevel != clamped
+            activeAmbienceLevel = clamped
             ambienceShouldPlay = active
             if (active && !isMuted && !released.get()) {
-                if (activeAmbienceLevel != levelIndex || ambienceTrack == null) {
+                if (levelChanged || ambienceTrack == null) {
                     stopAmbienceTrackLocked()
-                    startAmbienceTrackLocked(levelIndex)
+                    startAmbienceTrackLocked(clamped)
                 }
             } else {
                 stopAmbienceTrackLocked()

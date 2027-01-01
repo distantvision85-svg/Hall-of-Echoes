@@ -4,6 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hallofechoes.game.ui.ArtAssetBank
 import com.hallofechoes.game.ui.DungeonHudScreen
@@ -30,6 +32,20 @@ class MainActivity : ComponentActivity() {
                         vm.setPaused(inTitleScreen)
                     }
 
+                    DisposableEffect(this@MainActivity, inTitleScreen) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            when (event) {
+                                Lifecycle.Event.ON_PAUSE -> vm.setPaused(true)
+                                Lifecycle.Event.ON_RESUME -> vm.setPaused(inTitleScreen)
+                                else -> Unit
+                            }
+                        }
+                        this@MainActivity.lifecycle.addObserver(observer)
+                        onDispose {
+                            this@MainActivity.lifecycle.removeObserver(observer)
+                        }
+                    }
+
                     if (inTitleScreen) {
                         TitleScreen(
                             saveSlots = saveSlots,
@@ -38,8 +54,8 @@ class MainActivity : ComponentActivity() {
                                 vm.continueLatestSave()
                                 inTitleScreen = false
                             },
-                            onNewExpedition = {
-                                vm.startNewExpedition()
+                            onNewExpedition = { difficulty ->
+                                vm.startNewExpedition(difficulty)
                                 inTitleScreen = false
                             },
                             onLoadSlot = { slot ->

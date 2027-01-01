@@ -2,12 +2,15 @@ package com.hallofechoes.game.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -16,6 +19,7 @@ import com.hallofechoes.game.engine.*
 @Composable
 fun AutomapDialog(
     state: GameState,
+    onTogglePin: (x: Int, y: Int, label: String) -> Unit = { _, _, _ -> },
     onDismiss: () -> Unit
 ) {
     val bp = LocalUiBlueprint.current
@@ -23,7 +27,9 @@ fun AutomapDialog(
     val biome = bp.biomeForLevel(state.currentLevelIndex)
     val level = state.currentLevel
     val visited = state.visitedTiles[state.currentLevelIndex].orEmpty()
+    val pins = state.mapPins[state.currentLevelIndex].orEmpty()
     val revealAll = state.cheats.revealSecrets || state.trueSightTicks > 0
+    var selectedPinLabel by remember { mutableStateOf(GameEngine.mapPinLabels.first()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -45,6 +51,25 @@ fun AutomapDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    GameEngine.mapPinLabels.forEach { pinLabel ->
+                        val active = pinLabel == selectedPinLabel
+                        FilledTonalButton(
+                            onClick = { selectedPinLabel = pinLabel },
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = if (active) tokens.tabActiveBg else tokens.buttonFill,
+                                contentColor = if (active) tokens.accentPrimary else tokens.textMuted
+                            ),
+                            modifier = Modifier.weight(1f).height(34.dp)
+                        ) {
+                            Text(pinLabel, fontSize = 10.sp, maxLines = 1)
+                        }
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -52,7 +77,24 @@ fun AutomapDialog(
                         .background(tokens.screenBg)
                         .padding(8.dp)
                 ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(level.levelIndex, level.width, level.height, selectedPinLabel) {
+                                detectTapGestures { tap ->
+                                    val cellW = size.width.toFloat() / level.width.coerceAtLeast(1)
+                                    val cellH = size.height.toFloat() / level.height.coerceAtLeast(1)
+                                    val cell = minOf(cellW, cellH)
+                                    val offsetX = (size.width - cell * level.width) * 0.5f
+                                    val offsetY = (size.height - cell * level.height) * 0.5f
+                                    val tx = ((tap.x - offsetX) / cell).toInt()
+                                    val ty = ((tap.y - offsetY) / cell).toInt()
+                                    if (tx in 0 until level.width && ty in 0 until level.height) {
+                                        onTogglePin(tx, ty, selectedPinLabel)
+                                    }
+                                }
+                            }
+                    ) {
                         val cellW = size.width / level.width.coerceAtLeast(1)
                         val cellH = size.height / level.height.coerceAtLeast(1)
                         val cell = minOf(cellW, cellH)
@@ -112,6 +154,25 @@ fun AutomapDialog(
                             }
                         }
 
+                        pins.forEach { (coord, _) ->
+                            val parts = coord.split(",")
+                            val pinX = parts.getOrNull(0)?.toIntOrNull()
+                            val pinY = parts.getOrNull(1)?.toIntOrNull()
+                            if (pinX != null && pinY != null) {
+                                val cx = offsetX + (pinX + 0.5f) * cell
+                                val cy = offsetY + (pinY + 0.5f) * cell
+                                val r = cell * 0.28f
+                                val diamond = Path().apply {
+                                    moveTo(cx, cy - r)
+                                    lineTo(cx + r, cy)
+                                    lineTo(cx, cy + r)
+                                    lineTo(cx - r, cy)
+                                    close()
+                                }
+                                drawPath(diamond, color = tokens.accentPrimary)
+                            }
+                        }
+
                         val px = offsetX + (state.partyX + 0.5f) * cell
                         val py = offsetY + (state.partyY + 0.5f) * cell
                         drawCircle(tokens.accentPrimary, radius = cell * 0.28f, center = Offset(px, py))
@@ -123,8 +184,17 @@ fun AutomapDialog(
                     }
                 }
 
+                if (pins.isNotEmpty()) {
+                    val pinSummary = pins.entries.joinToString(" · ") { (k, v) -> "$v ($k)" }
+                    Text(
+                        text = "Pins: $pinSummary",
+                        color = tokens.accentPrimary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 Text(
-                    "Gold: Party / Stairs Down · Blue: Stairs Up / Fountain · Green: Altar · Cyan: Mirror / Plaque · Bronze: Door / Plate · Red: Pit / Foe",
+                    "Tap any explored tile to pin or clear a marker. Gold: Party / Stairs / Pin · Blue: Up / Fountain · Green: Altar · Cyan: Mirror / Plaque · Red: Pit / Foe",
                     color = tokens.textMuted,
                     fontSize = 10.sp
                 )

@@ -89,6 +89,37 @@ object GameEngine {
         return appendLog(state.copy(champions = champs), "${champ.name} stows ${item.name}.")
     }
 
+    fun transferBackpackItem(state: GameState, fromChampIndex: Int, backpackIndex: Int, toChampIndex: Int): GameState {
+        if (fromChampIndex == toChampIndex) return state
+        val from = state.champions.getOrNull(fromChampIndex) ?: return state
+        val to = state.champions.getOrNull(toChampIndex) ?: return state
+        val item = from.backpack.getOrNull(backpackIndex) ?: return state
+        val updatedFrom = from.copy(backpack = from.backpack.toMutableList().apply { removeAt(backpackIndex) })
+        val updatedTo = to.copy(backpack = to.backpack + item)
+        val champs = state.champions.toMutableList().apply {
+            this[fromChampIndex] = updatedFrom
+            this[toChampIndex] = updatedTo
+        }
+        return appendLog(state.copy(champions = champs), "${from.name} passes ${item.name} to ${to.name}.")
+    }
+
+    fun equipDeltaSummary(champion: Champion, item: Item): String? {
+        if (!isEquippable(item)) return null
+        val slot = item.preferredSlot ?: when (item.category) {
+            ItemCategory.WEAPON -> EquipmentSlot.RIGHT_HAND
+            ItemCategory.TORCH -> EquipmentSlot.LEFT_HAND
+            ItemCategory.ARMOR -> EquipmentSlot.TORSO
+            else -> return null
+        }
+        val equipped = champion.equippedItem(slot)
+        val dAtk = item.attackPower - (equipped?.attackPower ?: 0)
+        val dDef = item.defensePower - (equipped?.defensePower ?: 0)
+        val parts = mutableListOf<String>()
+        if (dAtk != 0) parts.add("${if (dAtk > 0) "+" else ""}$dAtk ATK")
+        if (dDef != 0) parts.add("${if (dDef > 0) "+" else ""}$dDef DEF")
+        return if (parts.isEmpty()) "Same" else parts.joinToString(", ")
+    }
+
     fun dropBackpackItem(state: GameState, champIndex: Int, backpackIndex: Int): GameState {
         val champ = state.champions.getOrNull(champIndex) ?: return state
         val item = champ.backpack.getOrNull(backpackIndex) ?: return state
@@ -278,8 +309,11 @@ object GameEngine {
         val tileType: TileType?,
         val explored: Boolean,
         val hasMonster: Boolean,
-        val isParty: Boolean
+        val isParty: Boolean,
+        val hasPin: Boolean = false
     )
+
+    val mapPinLabels: List<String> = listOf("Stash", "Gate", "Altar", "Danger")
 
     val defaultQuickCastSlots: List<QuickCastSlot> = listOf(
         QuickCastSlot(
@@ -393,21 +427,64 @@ object GameEngine {
         return updated to newlyUnlocked
     }
 
+    fun toggleMapPin(state: GameState, levelIndex: Int, x: Int, y: Int, label: String): GameState {
+        val level = state.levels.getOrNull(levelIndex) ?: return state
+        if (x !in 0 until level.width || y !in 0 until level.height) return state
+        val key = "$x,$y"
+        val visited = state.visitedTiles[levelIndex].orEmpty()
+        val revealAll = state.cheats.revealSecrets || state.trueSightTicks > 0
+        val isExplored = revealAll || key in visited || (levelIndex == state.currentLevelIndex && x == state.partyX && y == state.partyY)
+        if (!isExplored) return state
+        val levelPins = state.mapPins[levelIndex].orEmpty().toMutableMap()
+        val removed = levelPins.containsKey(key)
+        if (removed) {
+            levelPins.remove(key)
+        } else {
+            levelPins[key] = label.ifBlank { "Pin" }
+        }
+        val allPins = state.mapPins.toMutableMap()
+        if (levelPins.isEmpty()) allPins.remove(levelIndex) else allPins[levelIndex] = levelPins.toMap()
+        val msg = if (removed) "Cleared automap pin at ($x, $y)." else "Pinned '$label' at ($x, $y)."
+        return appendLog(state.copy(mapPins = allPins.toMap()), msg)
+    }
+
+    fun applyDifficulty(state: GameState, difficulty: DifficultyMode): GameState {
+        if (difficulty == DifficultyMode.STANDARD) {
+            return state.copy(difficulty = DifficultyMode.STANDARD)
+        }
+        val scaledLevels = state.levels.map { lvl ->
+            lvl.copy(
+                monsters = lvl.monsters.map { m ->
+                    val scaledHp = (m.maxHp * difficulty.hpMultiplier).toInt().coerceAtLeast(m.maxHp + 5)
+                    val scaledAtk = (m.attackDamage * difficulty.atkMultiplier).toInt().coerceAtLeast(m.attackDamage + 1)
+                    m.copy(hp = scaledHp, maxHp = scaledHp, attackDamage = scaledAtk)
+                }
+            )
+        }
+        return appendLog(
+            state.copy(difficulty = difficulty, levels = scaledLevels),
+            "${difficulty.label} difficulty active — foes strike harder and supplies fade faster."
+        )
+    }
+
     fun radarGrid(state: GameState, radius: Int = 2): List<RadarCell> {
         val r = radius.coerceIn(1, 3)
         val level = state.currentLevel
         val visited = state.visitedTiles[level.levelIndex].orEmpty()
+        val pins = state.mapPins[level.levelIndex].orEmpty()
         val liveMonsters = level.monsters.filter { it.hp > 0 }.map { it.x to it.y }.toSet()
         val cells = ArrayList<RadarCell>((2 * r + 1) * (2 * r + 1))
         for (dy in -r..r) {
             for (dx in -r..r) {
                 val tx = state.partyX + dx
                 val ty = state.partyY + dy
+                val key = "$tx,$ty"
                 val isParty = dx == 0 && dy == 0
-                val explored = isParty || "$tx,$ty" in visited
+                val explored = isParty || key in visited
                 val tileType = if (explored) level.tileAt(tx, ty).type else null
                 val hasMonster = explored && (tx to ty) in liveMonsters
-                cells.add(RadarCell(dx, dy, tileType, explored, hasMonster, isParty))
+                val hasPin = explored && key in pins
+                cells.add(RadarCell(dx, dy, tileType, explored, hasMonster, isParty, hasPin))
             }
         }
         return cells
@@ -543,6 +620,8 @@ object GameEngine {
                 cheats = state.cheats,
                 levels = scaledLevels,
                 newGamePlusCycle = nextCycle,
+                quickCastSpells = state.quickCastSpells,
+                difficulty = state.difficulty,
                 messageLog = listOf("New Game+ Cycle $nextCycle begins! The labyrinth grows deadlier.")
             )
         )
@@ -1716,7 +1795,8 @@ object GameEngine {
     }
 
     private fun advanceChampions(state: GameState, tick: Long): GameState {
-        val decaySurvival = !state.cheats.noSurvivalDecay && tick % 60L == 0L
+        val decayPeriod = state.difficulty.survivalDecayTicks.coerceAtLeast(30L)
+        val decaySurvival = !state.cheats.noSurvivalDecay && tick % decayPeriod == 0L
         val starvationTick = !state.cheats.noSurvivalDecay && tick > 0L && tick % 180L == 0L
         val burnTorch = !state.cheats.fullBright && tick > 0L && tick % 90L == 0L
         val regenMana = tick % 18L == 0L
@@ -1780,13 +1860,26 @@ object GameEngine {
     private fun emitVfx(state: GameState, kind: ImpactVfxKind): GameState =
         state.copy(lastVfxKind = kind, lastVfxTick = state.tick)
 
+    private fun difficultyRank(label: String): Int = when (label.lowercase()) {
+        "ironman" -> 3
+        "veteran" -> 2
+        "standard" -> 1
+        else -> 0
+    }
+
     fun recordVictory(records: RunRecords, state: GameState): RunRecords {
         val nextBest = records.bestClearTick?.let { minOf(it, state.tick) } ?: state.tick
+        val bestDiff = if (difficultyRank(state.difficulty.label) >= difficultyRank(records.highestDifficultyCleared)) {
+            state.difficulty.label
+        } else {
+            records.highestDifficultyCleared
+        }
         val updated = records.copy(
             totalVictories = records.totalVictories + 1,
             highestNgPlusCycle = maxOf(records.highestNgPlusCycle, state.newGamePlusCycle),
             bestClearTick = nextBest,
-            totalMonstersSlain = records.totalMonstersSlain + state.monstersSlain
+            totalMonstersSlain = records.totalMonstersSlain + state.monstersSlain,
+            highestDifficultyCleared = bestDiff
         )
         return evaluateFeats(updated, state).first
     }

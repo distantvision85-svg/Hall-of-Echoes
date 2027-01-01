@@ -230,9 +230,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun startNewExpedition() {
+    fun startNewExpedition(difficulty: DifficultyMode = DifficultyMode.STANDARD) {
         recordedVictoryForCurrentRun = false
-        _state.value = createFreshExpedition(appContext)
+        _state.value = GameEngine.applyDifficulty(createFreshExpedition(appContext), difficulty)
+    }
+
+    fun transferBackpackItem(fromChampIndex: Int, backpackIndex: Int, toChampIndex: Int) {
+        _state.update { GameEngine.transferBackpackItem(it, fromChampIndex, backpackIndex, toChampIndex) }
+    }
+
+    fun toggleMapPin(levelIndex: Int, x: Int, y: Int, label: String) {
+        _state.update { GameEngine.toggleMapPin(it, levelIndex, x, y, label) }
     }
 
     fun startNewGamePlus() {
