@@ -379,8 +379,8 @@ object GameEngine {
         val earnedIds = mutableSetOf<String>()
 
         if (state.monstersSlain >= 1 || records.totalMonstersSlain >= 1) earnedIds.add("first_blood")
-        if (state.levels.isNotEmpty() && stats.floorsVisited >= state.levels.size) earnedIds.add("cartographer")
-        if (stats.totalLorePlaques > 0 && stats.loreFound >= stats.totalLorePlaques) earnedIds.add("lorekeeper")
+        if (state.levels.isNotEmpty() && stats.levelsVisited >= state.levels.size) earnedIds.add("cartographer")
+        if (stats.plaquesTotal > 0 && stats.plaquesDiscovered >= stats.plaquesTotal) earnedIds.add("lorekeeper")
         if (bestiary.isNotEmpty() && bestiary.all { it.defeatedCount > 0 }) earnedIds.add("monster_hunter")
         if (state.hasWon || records.totalVictories >= 1) earnedIds.add("wardens_bane")
         if ((state.hasWon && state.newGamePlusCycle >= 1) || records.highestNgPlusCycle >= 1) earnedIds.add("echoes_eternal")
