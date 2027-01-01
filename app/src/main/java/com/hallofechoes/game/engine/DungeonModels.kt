@@ -523,6 +523,7 @@ data class GameState(
     val lastDamageTick: Long = -100L,
     val lastDamageHostile: Boolean = false,
     val monstersSlain: Int = 0,
+    val monstersDefeatedByKind: Map<String, Int> = emptyMap(),
     val discoveredInscriptions: Set<String> = emptySet(),
     val newGamePlusCycle: Int = 0,
     val lastVfxKind: ImpactVfxKind? = null,

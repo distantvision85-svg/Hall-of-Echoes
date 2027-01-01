@@ -245,6 +245,72 @@ object GameEngine {
         return if (tile.type == TileType.WALL && !tile.wallInscription.isNullOrBlank()) tile.wallInscription else null
     }
 
+    data class BestiaryEntry(
+        val kind: String,
+        val name: String,
+        val habitat: String,
+        val baseHp: Int,
+        val baseAtk: Int,
+        val tactic: String,
+        val defeatedCount: Int,
+        val discovered: Boolean
+    )
+
+    data class QuickCastSlot(
+        val id: String,
+        val label: String,
+        val powerRune: String,
+        val sequence: List<String>,
+        val manaCost: Int
+    )
+
+    val defaultQuickCastSlots: List<QuickCastSlot> = listOf(
+        QuickCastSlot(
+            id = "quick_torch",
+            label = "Torch",
+            powerRune = "SOL",
+            sequence = listOf("IGN"),
+            manaCost = 3
+        ),
+        QuickCastSlot(
+            id = "quick_cinder",
+            label = "Cinder",
+            powerRune = "SOL",
+            sequence = listOf("IGN", "FLX"),
+            manaCost = 6
+        ),
+        QuickCastSlot(
+            id = "quick_ward",
+            label = "Ward",
+            powerRune = "SOL",
+            sequence = listOf("TER"),
+            manaCost = 4
+        )
+    )
+
+    fun bestiaryEntries(state: GameState): List<BestiaryEntry> {
+        val visitedFloorKinds = state.levels
+            .filter { level -> state.visitedTiles[level.levelIndex].orEmpty().isNotEmpty() || level.levelIndex == state.currentLevelIndex }
+            .flatMap { level -> level.monsters.map { it.kind.lowercase() } }
+            .toSet()
+        val ngScaleHp = 1.0 + 0.35 * state.newGamePlusCycle
+        val ngScaleAtk = 1.0 + 0.20 * state.newGamePlusCycle
+        val catalog = listOf(
+            BestiaryEntry("crawler", "Crypt Crawler", "Hall of Echoes & Crypts", (32 * ngScaleHp).toInt(), (7 * ngScaleAtk).toInt(), "Swarms narrow corridors; keep armored vanguard in front.", 0, false),
+            BestiaryEntry("sentinel", "Stone Sentinel", "Clockwork Vault & Halls", (52 * ngScaleHp).toInt(), (10 * ngScaleAtk).toInt(), "Heavy stone plating; vulnerable to Cinder Orb and heavy strikes.", 0, false),
+            BestiaryEntry("wraith", "Hollow Wraith", "Whispering Crypts & Aqueduct", (44 * ngScaleHp).toInt(), (11 * ngScaleAtk).toInt(), "Strikes from range with shadow bolts; Phantom Mist and Fire cleanse it.", 0, false),
+            BestiaryEntry("golem", "Iron Golem", "Clockwork Vault", (76 * ngScaleHp).toInt(), (14 * ngScaleAtk).toInt(), "Slow but crushing blows; sidestep and kite with thrown weapons.", 0, false),
+            BestiaryEntry("warden", "The Echo Warden", "Echo Sanctum (Floor 5)", (140 * ngScaleHp).toInt(), (18 * ngScaleAtk).toInt(), "Enters Phase II Echo Resonance at <=50% HP with venomous volleys.", 0, false)
+        )
+        return catalog.map { entry ->
+            val defeated = state.monstersDefeatedByKind[entry.kind] ?: 0
+            entry.copy(
+                defeatedCount = defeated,
+                discovered = defeated > 0 || entry.kind in visitedFloorKinds
+            )
+        }
+    }
+
     data class ExpeditionStats(
         val monstersSlain: Int,
         val plaquesDiscovered: Int,
@@ -1058,9 +1124,12 @@ object GameEngine {
         val updatedFloorItems = level.floorItems.toMutableList()
         var lootNote = ""
         var slainInc = 0
+        var updatedByKind = next.monstersDefeatedByKind
         if (damagedMonster == null) {
             updatedMonsters.removeAt(targetIdx)
             slainInc = 1
+            val kindKey = monster.kind.lowercase()
+            updatedByKind = updatedByKind + (kindKey to ((updatedByKind[kindKey] ?: 0) + 1))
             val dropped = lootForDefeatedMonster(monster, next.tick)
             if (dropped != null) {
                 updatedFloorItems.add(FloorItem(dropped, x = monster.x, y = monster.y, subTile = monster.subTile))
@@ -1087,7 +1156,8 @@ object GameEngine {
                     lastDamageText = popupText,
                     lastDamageTick = next.tick,
                     lastDamageHostile = false,
-                    monstersSlain = next.monstersSlain + slainInc
+                    monstersSlain = next.monstersSlain + slainInc,
+                    monstersDefeatedByKind = updatedByKind
                 ),
                 SoundEvent.ATTACK
             ),
@@ -1238,6 +1308,7 @@ object GameEngine {
         var logState = state
         var wokeUp = false
         var slainCount = 0
+        val slainByKind = logState.monstersDefeatedByKind.toMutableMap()
 
         for (p in state.projectiles) {
             if (p.fromParty) {
@@ -1256,6 +1327,8 @@ object GameEngine {
                     if (damagedM == null) {
                         monsters.removeAt(sameTileHitIdx)
                         slainCount++
+                        val k = m.kind.lowercase()
+                        slainByKind[k] = (slainByKind[k] ?: 0) + 1
                         val dropped = lootForDefeatedMonster(m, state.tick)
                         val dropMsg = if (dropped != null) {
                             floorItems.add(FloorItem(dropped, x = m.x, y = m.y, subTile = m.subTile))
@@ -1300,6 +1373,8 @@ object GameEngine {
                     if (damagedM == null) {
                         monsters.removeAt(hitIdx)
                         slainCount++
+                        val k = m.kind.lowercase()
+                        slainByKind[k] = (slainByKind[k] ?: 0) + 1
                         val dropped = lootForDefeatedMonster(m, state.tick)
                         val dropMsg = if (dropped != null) {
                             floorItems.add(FloorItem(dropped, x = m.x, y = m.y, subTile = m.subTile))
@@ -1360,6 +1435,7 @@ object GameEngine {
             levels = newLevels,
             projectiles = surviving,
             monstersSlain = logState.monstersSlain + slainCount,
+            monstersDefeatedByKind = slainByKind.toMap(),
             isSleeping = if (wokeUp) false else logState.isSleeping
         )
     }

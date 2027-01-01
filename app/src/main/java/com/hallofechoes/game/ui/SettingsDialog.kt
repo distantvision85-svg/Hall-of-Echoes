@@ -26,8 +26,11 @@ fun SettingsDialog(
     activeCheatCount: Int,
     codexDiscovered: Int = 0,
     codexTotal: Int = 0,
+    bestiaryDiscovered: Int = 0,
+    bestiaryTotal: Int = 5,
     onOpenAutomap: () -> Unit,
     onOpenCodex: () -> Unit = {},
+    onOpenBestiary: () -> Unit = {},
     onToggleMute: () -> Unit,
     onToggleSleep: () -> Unit,
     onOpenSaves: () -> Unit,
@@ -146,12 +149,22 @@ fun SettingsDialog(
                 ) {
                     CobbleUtilityTile(
                         title = "ECHOES CODEX",
-                        subtitle = if (codexTotal > 0) "$codexDiscovered/$codexTotal plaques read" else "Lore journal",
+                        subtitle = if (codexTotal > 0) "$codexDiscovered/$codexTotal plaques" else "Lore journal",
                         cobble = cobble,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.weight(1f),
                         onClick = {
                             onDismiss()
                             onOpenCodex()
+                        }
+                    )
+                    CobbleUtilityTile(
+                        title = "BESTIARY",
+                        subtitle = "$bestiaryDiscovered/$bestiaryTotal species",
+                        cobble = cobble,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            onDismiss()
+                            onOpenBestiary()
                         }
                     )
                 }
@@ -179,7 +192,7 @@ fun SettingsDialog(
                 } else {
                     val remaining = (5 - sealTapCount).coerceAtLeast(1)
                     val sealHint = if (sealTapCount == 0) {
-                        "Hall of Echoes v2.2.0 · Arcane Seal"
+                        "Hall of Echoes v2.3.0 · Arcane Seal"
                     } else {
                         "Arcane Seal stirs… ($remaining more)"
                     }

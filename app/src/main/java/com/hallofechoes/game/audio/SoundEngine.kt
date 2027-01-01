@@ -27,8 +27,109 @@ class SoundEngine {
         Thread(runnable, "hoe-sfx-pool").apply { isDaemon = true }
     }
 
+    private val ambienceLock = Any()
+    private val ambienceCache = ConcurrentHashMap<Int, ShortArray>()
+    private var ambienceTrack: AudioTrack? = null
+    private var activeAmbienceLevel: Int = -1
+    private var ambienceShouldPlay: Boolean = false
+
     @Volatile
     var isMuted: Boolean = false
+        set(value) {
+            field = value
+            syncAmbiencePlayback()
+        }
+
+    fun updateBiomeAmbience(levelIndex: Int, active: Boolean) {
+        synchronized(ambienceLock) {
+            ambienceShouldPlay = active
+            if (active && !isMuted && !released.get()) {
+                if (activeAmbienceLevel != levelIndex || ambienceTrack == null) {
+                    stopAmbienceTrackLocked()
+                    startAmbienceTrackLocked(levelIndex)
+                }
+            } else {
+                stopAmbienceTrackLocked()
+            }
+        }
+    }
+
+    private fun syncAmbiencePlayback() {
+        synchronized(ambienceLock) {
+            if (isMuted || !ambienceShouldPlay || released.get()) {
+                stopAmbienceTrackLocked()
+            } else if (activeAmbienceLevel >= 0 && ambienceTrack == null) {
+                startAmbienceTrackLocked(activeAmbienceLevel)
+            }
+        }
+    }
+
+    private fun startAmbienceTrackLocked(levelIndex: Int) {
+        val clamped = levelIndex.coerceIn(0, 4)
+        val pcm = ambienceCache.computeIfAbsent(clamped) { synthesizeBiomeDrone(it) }
+        runCatching {
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                )
+                .setBufferSizeInBytes(pcm.size * 2)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+            track.write(pcm, 0, pcm.size)
+            track.setLoopPoints(0, pcm.size, -1)
+            track.play()
+            ambienceTrack = track
+            activeAmbienceLevel = clamped
+        }
+    }
+
+    private fun stopAmbienceTrackLocked() {
+        runCatching { ambienceTrack?.stop() }
+        runCatching { ambienceTrack?.release() }
+        ambienceTrack = null
+    }
+
+    private fun synthesizeBiomeDrone(levelIndex: Int): ShortArray {
+        val durationSec = 3.0
+        val count = (sampleRate * durationSec).toInt()
+        val baseFreq = biomeDroneFrequencyHz(levelIndex)
+        val overtoneRatio = when (levelIndex.coerceIn(0, 4)) {
+            0 -> 1.5      // Hall of Echoes: hollow stone fifth
+            1 -> 1.06     // Whispering Crypts: eerie minor second beat
+            2 -> 2.0      // Sunken Aqueduct: cavern octave hum
+            3 -> 1.333    // Clockwork Vault: metallic fourth
+            else -> 1.25  // Echo Sanctum: dark resonant major third
+        }
+        val f1 = kotlin.math.round(baseFreq * durationSec) / durationSec
+        val f2 = kotlin.math.round(baseFreq * overtoneRatio * durationSec) / durationSec
+        val lfo = 1.0 / durationSec
+        return ShortArray(count) { i ->
+            val t = i.toDouble() / sampleRate
+            val swell = 0.72 + 0.28 * sin(2.0 * PI * lfo * t)
+            val sample = (sin(2.0 * PI * f1 * t) * 0.65 + sin(2.0 * PI * f2 * t) * 0.35) * swell * 0.085
+            (sample.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
+        }
+    }
+
+    companion object {
+        fun biomeDroneFrequencyHz(levelIndex: Int): Double = when (levelIndex.coerceIn(0, 4)) {
+            0 -> 58.0  // Hall of Echoes
+            1 -> 52.0  // Whispering Crypts
+            2 -> 65.0  // Sunken Aqueduct
+            3 -> 73.0  // Clockwork Vault
+            else -> 46.0 // Echo Sanctum
+        }
+    }
 
     fun play(event: SoundEvent) {
         if (isMuted || released.get()) return
@@ -73,6 +174,9 @@ class SoundEngine {
 
     fun release() {
         if (released.compareAndSet(false, true)) {
+            synchronized(ambienceLock) {
+                stopAmbienceTrackLocked()
+            }
             executor.shutdownNow()
         }
     }

@@ -68,6 +68,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     var showSpellbook by remember { mutableStateOf(false) }
     var showAutomap by remember { mutableStateOf(false) }
     var showCodex by remember { mutableStateOf(false) }
+    var showBestiary by remember { mutableStateOf(false) }
     var showSaveSlots by remember { mutableStateOf(false) }
     var showHallOfChampions by remember { mutableStateOf(false) }
     var pendingMirror by remember { mutableStateOf<ChampionMirror?>(null) }
@@ -124,14 +125,18 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
 
     if (showSettings) {
         val codexPlaques = GameEngine.allLorePlaques(state)
+        val bestiary = GameEngine.bestiaryEntries(state)
         SettingsDialog(
             isMuted = isMuted,
             isSleeping = state.isSleeping,
             activeCheatCount = state.cheats.activeCount,
             codexDiscovered = codexPlaques.count { it.discovered },
             codexTotal = codexPlaques.size,
+            bestiaryDiscovered = bestiary.count { it.discovered },
+            bestiaryTotal = bestiary.size,
             onOpenAutomap = { showAutomap = true },
             onOpenCodex = { showCodex = true },
+            onOpenBestiary = { showBestiary = true },
             onToggleMute = { viewModel.toggleMute() },
             onToggleSleep = { viewModel.toggleSleep() },
             onOpenSaves = { showSaveSlots = true },
@@ -165,6 +170,10 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
 
     if (showCodex) {
         LoreCodexDialog(state = state, onDismiss = { showCodex = false })
+    }
+
+    if (showBestiary) {
+        BestiaryDialog(state = state, onDismiss = { showBestiary = false })
     }
 
     val runRecords by viewModel.runRecords.collectAsState()
@@ -527,6 +536,39 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 10.sp
                     )
+                }
+            }
+
+            // 4b. Quick-Cast Spell Bar (one-tap pinned rune spells)
+            val activeCaster = state.champions.getOrNull(activeIdx)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                GameEngine.defaultQuickCastSlots.forEach { slot ->
+                    val canCast = activeCaster != null && activeCaster.isAlive &&
+                        (state.cheats.infiniteMana || activeCaster.mana >= slot.manaCost)
+                    OutlinedButton(
+                        onClick = { viewModel.queueAndCastSpell(slot.powerRune, slot.sequence) },
+                        enabled = canCast,
+                        border = BorderStroke(
+                            1.dp,
+                            if (canCast) tokens.accentSecondary else tokens.borderColor
+                        ),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(touchH)
+                    ) {
+                        Text(
+                            text = "${slot.label} (${slot.manaCost} MP)",
+                            color = if (canCast) tokens.accentSecondary else tokens.textMuted,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 

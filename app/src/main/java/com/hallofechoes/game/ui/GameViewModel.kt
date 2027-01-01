@@ -54,6 +54,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     lastPlayedSoundSeq = s.soundSeq
                     s.lastSoundEvent?.let { soundEngine.play(it) }
                 }
+                soundEngine.updateBiomeAmbience(
+                    levelIndex = s.currentLevelIndex,
+                    active = !isPaused && !s.isSleeping
+                )
                 if (s.hasWon && !recordedVictoryForCurrentRun) {
                     recordedVictoryForCurrentRun = true
                     val updated = GameEngine.recordVictory(_runRecords.value, s)
@@ -181,6 +185,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setPaused(paused: Boolean) {
         isPaused = paused
+        soundEngine.updateBiomeAmbience(
+            levelIndex = _state.value.currentLevelIndex,
+            active = !paused && !_state.value.isSleeping
+        )
     }
 
     fun continueLatestSave() {
