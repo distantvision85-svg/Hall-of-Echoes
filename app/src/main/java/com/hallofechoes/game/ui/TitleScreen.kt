@@ -64,7 +64,7 @@ fun TitleScreen(
             },
             onDeleteSlot = onDeleteSlot,
             onNewGame = {
-                onNewExpedition()
+                onNewExpedition(selectedDifficulty)
                 showLoadDialog = false
             },
             onDismiss = { showLoadDialog = false },
