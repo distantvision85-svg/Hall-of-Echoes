@@ -397,7 +397,7 @@ object GameEngine {
         val r = radius.coerceIn(1, 3)
         val level = state.currentLevel
         val visited = state.visitedTiles[level.levelIndex].orEmpty()
-        val liveMonsters = level.monsters.filter { it.isAlive }.map { it.x to it.y }.toSet()
+        val liveMonsters = level.monsters.filter { it.hp > 0 }.map { it.x to it.y }.toSet()
         val cells = ArrayList<RadarCell>((2 * r + 1) * (2 * r + 1))
         for (dy in -r..r) {
             for (dx in -r..r) {
