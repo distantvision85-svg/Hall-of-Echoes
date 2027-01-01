@@ -58,7 +58,10 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
 
     val state by viewModel.state.collectAsState()
     val isMuted by viewModel.isMuted.collectAsState()
+    val showCornerMinimap by viewModel.showCornerMinimap.collectAsState()
+    val latestFeatToast by viewModel.latestFeatToast.collectAsState()
     val saveSlots by viewModel.saveSlots.collectAsState()
+    val runRecords by viewModel.runRecords.collectAsState()
     val haptics = LocalHapticFeedback.current
     val nextRow = RuneMagic.nextRowFor(state.queuedRunes)
 
@@ -69,6 +72,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     var showAutomap by remember { mutableStateOf(false) }
     var showCodex by remember { mutableStateOf(false) }
     var showBestiary by remember { mutableStateOf(false) }
+    var showFeats by remember { mutableStateOf(false) }
     var showSaveSlots by remember { mutableStateOf(false) }
     var showHallOfChampions by remember { mutableStateOf(false) }
     var pendingMirror by remember { mutableStateOf<ChampionMirror?>(null) }
@@ -129,14 +133,19 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
         SettingsDialog(
             isMuted = isMuted,
             isSleeping = state.isSleeping,
+            showCornerMinimap = showCornerMinimap,
             activeCheatCount = state.cheats.activeCount,
             codexDiscovered = codexPlaques.count { it.discovered },
             codexTotal = codexPlaques.size,
             bestiaryDiscovered = bestiary.count { it.discovered },
             bestiaryTotal = bestiary.size,
+            featsUnlocked = runRecords.unlockedFeats.size,
+            featsTotal = GameEngine.expeditionFeatCatalog.size,
             onOpenAutomap = { showAutomap = true },
             onOpenCodex = { showCodex = true },
             onOpenBestiary = { showBestiary = true },
+            onOpenFeats = { showFeats = true },
+            onToggleMinimap = { viewModel.toggleCornerMinimap() },
             onToggleMute = { viewModel.toggleMute() },
             onToggleSleep = { viewModel.toggleSleep() },
             onOpenSaves = { showSaveSlots = true },
@@ -158,8 +167,10 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
         SpellbookDialog(
             caster = activeChamp,
             infiniteMana = state.cheats.infiniteMana,
+            quickCastSpells = GameEngine.resolvedQuickCastSlots(state).map { it.spellName },
             onQueueSpell = { power, seq -> viewModel.queueSpellRunes(power, seq) },
             onCastSpell = { power, seq -> viewModel.queueAndCastSpell(power, seq) },
+            onPinQuickCast = { slotIdx, spellName -> viewModel.pinQuickCastSpell(slotIdx, spellName) },
             onDismiss = { showSpellbook = false }
         )
     }
@@ -176,7 +187,9 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
         BestiaryDialog(state = state, onDismiss = { showBestiary = false })
     }
 
-    val runRecords by viewModel.runRecords.collectAsState()
+    if (showFeats) {
+        FeatsDialog(runRecords = runRecords, onDismiss = { showFeats = false })
+    }
     if (state.hasWon && !victoryDismissed) {
         VictoryDialog(
             state = state,
@@ -426,10 +439,44 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 }
             }
 
+            if (latestFeatToast != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(tokens.tabActiveBg)
+                        .border(1.dp, tokens.accentPrimary, RoundedCornerShape(8.dp))
+                        .clickable {
+                            viewModel.dismissFeatToast()
+                            showFeats = true
+                        }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = latestFeatToast ?: "",
+                        color = tokens.accentPrimary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "VIEW",
+                        color = tokens.accentSecondary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp
+                    )
+                }
+            }
+
             // 2. ENLARGED 3D DUNGEON HALL VIEWPORT (occupies maximum vertical real estate)
             DungeonViewport(
                 state = state,
                 onInteract = { viewModel.interact() },
+                showMinimap = showCornerMinimap,
+                onToggleMinimap = { viewModel.toggleCornerMinimap() },
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -539,15 +586,18 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 }
             }
 
-            // 4b. Quick-Cast Spell Bar (one-tap pinned rune spells)
+            // 4b. Quick-Cast Spell Bar (one-tap customizable pinned rune spells)
             val activeCaster = state.champions.getOrNull(activeIdx)
+            val quickSlots = remember(state.quickCastSpells) { GameEngine.resolvedQuickCastSlots(state) }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                GameEngine.defaultQuickCastSlots.forEach { slot ->
+                quickSlots.forEach { slot ->
+                    val effectiveCost = if (state.cheats.infiniteMana) 0 else slot.manaCost
+                    val hasFlask = !slot.requiresEmptyFlask || (activeCaster?.hasEmptyFlask() == true)
                     val canCast = activeCaster != null && activeCaster.isAlive &&
-                        (state.cheats.infiniteMana || activeCaster.mana >= slot.manaCost)
+                        activeCaster.mana >= effectiveCost && hasFlask
                     OutlinedButton(
                         onClick = { viewModel.queueAndCastSpell(slot.powerRune, slot.sequence) },
                         enabled = canCast,
@@ -561,7 +611,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                             .height(touchH)
                     ) {
                         Text(
-                            text = "${slot.label} (${slot.manaCost} MP)",
+                            text = "${slot.label} (${effectiveCost} MP)",
                             color = if (canCast) tokens.accentSecondary else tokens.textMuted,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 11.sp,

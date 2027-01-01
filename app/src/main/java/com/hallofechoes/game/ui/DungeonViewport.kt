@@ -6,6 +6,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -57,6 +60,8 @@ import kotlin.math.sin
 fun DungeonViewport(
     state: GameState,
     onInteract: () -> Unit,
+    showMinimap: Boolean = true,
+    onToggleMinimap: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val blueprint = LocalUiBlueprint.current
@@ -565,6 +570,98 @@ fun DungeonViewport(
                 .background(tokens.modalBackdrop, RoundedCornerShape(6.dp))
                 .padding(horizontal = 8.dp, vertical = 3.dp)
         )
+
+        // Bottom-right toggleable 5x5 Corner Radar Minimap
+        if (showMinimap) {
+            val radarCells = remember(state.currentLevelIndex, state.partyX, state.partyY, state.visitedTiles, state.currentLevel.monsters) {
+                GameEngine.radarGrid(state, radius = 2)
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+                    .size(68.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(tokens.modalBackdrop)
+                    .border(1.dp, tokens.bronzeTrim.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
+                    .clickable(onClick = onToggleMinimap)
+                    .padding(4.dp)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cellW = size.width / 5f
+                    val cellH = size.height / 5f
+                    radarCells.forEach { cell ->
+                        val gx = (cell.dx + 2) * cellW
+                        val gy = (cell.dy + 2) * cellH
+                        val fill = when {
+                            !cell.explored -> tokens.shellBg.copy(alpha = 0.35f)
+                            cell.tileType == TileType.WALL -> tokens.cobbleMortar
+                            cell.tileType == TileType.DOOR -> tokens.bronzeTrim
+                            cell.tileType == TileType.STAIRS_DOWN || cell.tileType == TileType.STAIRS_UP ||
+                                cell.tileType == TileType.ALTAR || cell.tileType == TileType.FOUNTAIN -> tokens.accentPrimary
+                            else -> tokens.elevatedSurfaceBg
+                        }
+                        drawRect(
+                            color = fill,
+                            topLeft = Offset(gx + 0.8f, gy + 0.8f),
+                            size = Size((cellW - 1.6f).coerceAtLeast(1f), (cellH - 1.6f).coerceAtLeast(1f))
+                        )
+                        if (cell.hasMonster) {
+                            drawCircle(
+                                color = tokens.danger,
+                                radius = (minOf(cellW, cellH) * 0.28f).coerceAtLeast(2f),
+                                center = Offset(gx + cellW / 2f, gy + cellH / 2f)
+                            )
+                        }
+                        if (cell.isParty) {
+                            val cx = gx + cellW / 2f
+                            val cy = gy + cellH / 2f
+                            val r = minOf(cellW, cellH) * 0.36f
+                            val arrow = Path().apply {
+                                when (state.partyFacing) {
+                                    Direction.NORTH -> {
+                                        moveTo(cx, cy - r)
+                                        lineTo(cx + r * 0.8f, cy + r * 0.8f)
+                                        lineTo(cx - r * 0.8f, cy + r * 0.8f)
+                                    }
+                                    Direction.SOUTH -> {
+                                        moveTo(cx, cy + r)
+                                        lineTo(cx + r * 0.8f, cy - r * 0.8f)
+                                        lineTo(cx - r * 0.8f, cy - r * 0.8f)
+                                    }
+                                    Direction.EAST -> {
+                                        moveTo(cx + r, cy)
+                                        lineTo(cx - r * 0.8f, cy - r * 0.8f)
+                                        lineTo(cx - r * 0.8f, cy + r * 0.8f)
+                                    }
+                                    Direction.WEST -> {
+                                        moveTo(cx - r, cy)
+                                        lineTo(cx + r * 0.8f, cy - r * 0.8f)
+                                        lineTo(cx + r * 0.8f, cy + r * 0.8f)
+                                    }
+                                }
+                                close()
+                            }
+                            drawPath(arrow, color = tokens.accentSecondary)
+                        }
+                    }
+                }
+            }
+        } else {
+            Text(
+                text = "RADAR",
+                color = tokens.accentPrimary,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+                    .background(tokens.modalBackdrop, RoundedCornerShape(6.dp))
+                    .border(1.dp, tokens.bronzeTrim.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+                    .clickable(onClick = onToggleMinimap)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
 
         // Boss Health & Phase Bar when The Echo Warden is nearby
         val activeBoss = GameEngine.activeBossNearParty(state)

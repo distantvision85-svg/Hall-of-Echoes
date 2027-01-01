@@ -258,15 +258,33 @@ object GameEngine {
 
     data class QuickCastSlot(
         val id: String,
+        val spellName: String,
         val label: String,
         val powerRune: String,
         val sequence: List<String>,
-        val manaCost: Int
+        val manaCost: Int,
+        val requiresEmptyFlask: Boolean = false
+    )
+
+    data class FeatDefinition(
+        val id: String,
+        val title: String,
+        val description: String
+    )
+
+    data class RadarCell(
+        val dx: Int,
+        val dy: Int,
+        val tileType: TileType?,
+        val explored: Boolean,
+        val hasMonster: Boolean,
+        val isParty: Boolean
     )
 
     val defaultQuickCastSlots: List<QuickCastSlot> = listOf(
         QuickCastSlot(
             id = "quick_torch",
+            spellName = "Arcane Torch",
             label = "Torch",
             powerRune = "SOL",
             sequence = listOf("IGN"),
@@ -274,19 +292,126 @@ object GameEngine {
         ),
         QuickCastSlot(
             id = "quick_cinder",
+            spellName = "Cinder Orb",
             label = "Cinder",
             powerRune = "SOL",
             sequence = listOf("IGN", "FLX"),
-            manaCost = 6
+            manaCost = 7
         ),
         QuickCastSlot(
             id = "quick_ward",
+            spellName = "Stone Ward",
             label = "Ward",
             powerRune = "SOL",
             sequence = listOf("TER"),
             manaCost = 4
         )
     )
+
+    val expeditionFeatCatalog: List<FeatDefinition> = listOf(
+        FeatDefinition("first_blood", "First Blood", "Slay your first dungeon monster."),
+        FeatDefinition("cartographer", "Cartographer", "Set foot on every floor of the Hall of Echoes."),
+        FeatDefinition("lorekeeper", "Lorekeeper", "Read every carved stone lore plaque in the dungeon."),
+        FeatDefinition("monster_hunter", "Monster Hunter", "Defeat at least one of all 5 dungeon monster species."),
+        FeatDefinition("wardens_bane", "Warden's Bane", "Defeat The Echo Warden and claim victory."),
+        FeatDefinition("echoes_eternal", "Echoes Eternal", "Complete a New Game+ expedition."),
+        FeatDefinition("iron_party", "Iron Party", "Achieve victory with every champion still standing."),
+        FeatDefinition("speed_delver", "Speed Delver", "Claim victory in under 600 dungeon ticks.")
+    )
+
+    private fun shortSpellLabel(spellName: String): String = when (spellName) {
+        "Arcane Torch" -> "Torch"
+        "Cinder Orb" -> "Cinder"
+        "Stone Ward" -> "Ward"
+        "Venom Bolt" -> "Venom"
+        "Arc Lightning" -> "Bolt"
+        "Phantom Mist" -> "Mist"
+        "Unseal Gate" -> "Unseal"
+        "Zephyr Push" -> "Zephyr"
+        "Veil of Sight" -> "Sight"
+        "Freeze Time" -> "Freeze"
+        "Vitality Draught" -> "Heal"
+        "Stamina Tonic" -> "Vigor"
+        "Aether Elixir" -> "Aether"
+        "Purify Draught" -> "Purify"
+        "Sanctuary Mend" -> "Mend"
+        "Flame Ward" -> "Flame"
+        "Vi Revival" -> "Vi Rev"
+        else -> spellName.take(7)
+    }
+
+    fun resolvedQuickCastSlots(state: GameState): List<QuickCastSlot> {
+        val names = state.quickCastSpells
+        return (0 until 3).map { idx ->
+            val fallback = defaultQuickCastSlots[idx]
+            val targetName = names.getOrNull(idx) ?: fallback.spellName
+            val spell = RuneMagic.spellBook.firstOrNull { it.name == targetName }
+            if (spell == null) {
+                fallback
+            } else {
+                QuickCastSlot(
+                    id = "quick_slot_$idx",
+                    spellName = spell.name,
+                    label = shortSpellLabel(spell.name),
+                    powerRune = "SOL",
+                    sequence = spell.sequence,
+                    manaCost = RuneMagic.manaCost("SOL", spell),
+                    requiresEmptyFlask = spell.requiresEmptyFlask
+                )
+            }
+        }
+    }
+
+    fun pinQuickCastSpell(state: GameState, slotIndex: Int, spellName: String): GameState {
+        val spell = RuneMagic.spellBook.firstOrNull { it.name == spellName } ?: return state
+        val idx = slotIndex.coerceIn(0, 2)
+        val current = resolvedQuickCastSlots(state).map { it.spellName }.toMutableList()
+        current[idx] = spell.name
+        return appendLog(
+            state.copy(quickCastSpells = current),
+            "Pinned ${spell.name} to Quick-Cast Slot ${idx + 1}."
+        )
+    }
+
+    fun evaluateFeats(records: RunRecords, state: GameState): Pair<RunRecords, List<FeatDefinition>> {
+        val stats = expeditionStats(state)
+        val bestiary = bestiaryEntries(state)
+        val earnedIds = mutableSetOf<String>()
+
+        if (state.monstersSlain >= 1 || records.totalMonstersSlain >= 1) earnedIds.add("first_blood")
+        if (state.levels.isNotEmpty() && stats.floorsVisited >= state.levels.size) earnedIds.add("cartographer")
+        if (stats.totalLorePlaques > 0 && stats.loreFound >= stats.totalLorePlaques) earnedIds.add("lorekeeper")
+        if (bestiary.isNotEmpty() && bestiary.all { it.defeatedCount > 0 }) earnedIds.add("monster_hunter")
+        if (state.hasWon || records.totalVictories >= 1) earnedIds.add("wardens_bane")
+        if ((state.hasWon && state.newGamePlusCycle >= 1) || records.highestNgPlusCycle >= 1) earnedIds.add("echoes_eternal")
+        if (state.hasWon && state.champions.isNotEmpty() && state.champions.all { it.isAlive }) earnedIds.add("iron_party")
+        if ((state.hasWon && state.tick < 600L) || (records.bestClearTick != null && records.bestClearTick < 600L)) earnedIds.add("speed_delver")
+
+        val newlyUnlocked = expeditionFeatCatalog.filter { it.id in earnedIds && it.id !in records.unlockedFeats }
+        if (newlyUnlocked.isEmpty()) return records to emptyList()
+        val updated = records.copy(unlockedFeats = records.unlockedFeats + newlyUnlocked.map { it.id })
+        return updated to newlyUnlocked
+    }
+
+    fun radarGrid(state: GameState, radius: Int = 2): List<RadarCell> {
+        val r = radius.coerceIn(1, 3)
+        val level = state.currentLevel
+        val visited = state.visitedTiles[level.levelIndex].orEmpty()
+        val liveMonsters = level.monsters.filter { it.isAlive }.map { it.x to it.y }.toSet()
+        val cells = ArrayList<RadarCell>((2 * r + 1) * (2 * r + 1))
+        for (dy in -r..r) {
+            for (dx in -r..r) {
+                val tx = state.partyX + dx
+                val ty = state.partyY + dy
+                val isParty = dx == 0 && dy == 0
+                val explored = isParty || "$tx,$ty" in visited
+                val tileType = if (explored) level.tileAt(tx, ty).type else null
+                val hasMonster = explored && (tx to ty) in liveMonsters
+                cells.add(RadarCell(dx, dy, tileType, explored, hasMonster, isParty))
+            }
+        }
+        return cells
+    }
 
     fun bestiaryEntries(state: GameState): List<BestiaryEntry> {
         val visitedFloorKinds = state.levels
@@ -1657,12 +1782,13 @@ object GameEngine {
 
     fun recordVictory(records: RunRecords, state: GameState): RunRecords {
         val nextBest = records.bestClearTick?.let { minOf(it, state.tick) } ?: state.tick
-        return records.copy(
+        val updated = records.copy(
             totalVictories = records.totalVictories + 1,
             highestNgPlusCycle = maxOf(records.highestNgPlusCycle, state.newGamePlusCycle),
             bestClearTick = nextBest,
             totalMonstersSlain = records.totalMonstersSlain + state.monstersSlain
         )
+        return evaluateFeats(updated, state).first
     }
 
     private fun appendLog(state: GameState, message: String): GameState =

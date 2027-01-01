@@ -491,7 +491,8 @@ data class RunRecords(
     val totalVictories: Int = 0,
     val highestNgPlusCycle: Int = 0,
     val bestClearTick: Long? = null,
-    val totalMonstersSlain: Int = 0
+    val totalMonstersSlain: Int = 0,
+    val unlockedFeats: Set<String> = emptySet()
 )
 
 @Serializable
@@ -528,6 +529,7 @@ data class GameState(
     val newGamePlusCycle: Int = 0,
     val lastVfxKind: ImpactVfxKind? = null,
     val lastVfxTick: Long = -100L,
+    val quickCastSpells: List<String> = listOf("Arcane Torch", "Cinder Orb", "Stone Ward"),
     val messageLog: List<String> = listOf("You awaken in the Hall of Echoes.")
 ) {
     val currentLevel: DungeonLevel get() = levels[currentLevelIndex]

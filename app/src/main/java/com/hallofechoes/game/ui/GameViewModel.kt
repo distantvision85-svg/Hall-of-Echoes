@@ -37,6 +37,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _runRecords = MutableStateFlow(readRunRecords())
     val runRecords: StateFlow<RunRecords> = _runRecords.asStateFlow()
 
+    private val _latestFeatToast = MutableStateFlow<String?>(null)
+    val latestFeatToast: StateFlow<String?> = _latestFeatToast.asStateFlow()
+
+    private val _showCornerMinimap = MutableStateFlow(true)
+    val showCornerMinimap: StateFlow<Boolean> = _showCornerMinimap.asStateFlow()
+
     private var recordedVictoryForCurrentRun: Boolean = _state.value.hasWon
 
     init {
@@ -60,9 +66,23 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 if (s.hasWon && !recordedVictoryForCurrentRun) {
                     recordedVictoryForCurrentRun = true
+                    val prevFeats = _runRecords.value.unlockedFeats
                     val updated = GameEngine.recordVictory(_runRecords.value, s)
                     _runRecords.value = updated
                     writeRunRecords(updated)
+                    val firstNew = GameEngine.expeditionFeatCatalog.firstOrNull {
+                        it.id in updated.unlockedFeats && it.id !in prevFeats
+                    }
+                    if (firstNew != null) {
+                        _latestFeatToast.value = "Feat Unlocked: ${firstNew.title}"
+                    }
+                } else {
+                    val (featUpdated, newlyUnlocked) = GameEngine.evaluateFeats(_runRecords.value, s)
+                    if (newlyUnlocked.isNotEmpty()) {
+                        _runRecords.value = featUpdated
+                        writeRunRecords(featUpdated)
+                        _latestFeatToast.value = "Feat Unlocked: ${newlyUnlocked.first().title}"
+                    }
                 }
             }
         }
@@ -137,6 +157,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val next = !_isMuted.value
         _isMuted.value = next
         soundEngine.isMuted = next
+    }
+
+    fun toggleCornerMinimap() {
+        _showCornerMinimap.value = !_showCornerMinimap.value
+    }
+
+    fun dismissFeatToast() {
+        _latestFeatToast.value = null
+    }
+
+    fun pinQuickCastSpell(slotIndex: Int, spellName: String) {
+        _state.update { GameEngine.pinQuickCastSpell(it, slotIndex, spellName) }
     }
 
     fun equipFromBackpack(champIndex: Int, backpackIndex: Int) =

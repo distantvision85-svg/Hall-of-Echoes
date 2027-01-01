@@ -162,7 +162,7 @@ fun TitleScreen(
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center
                 )
-                if (runRecords.totalVictories > 0) {
+                if (runRecords.totalVictories > 0 || runRecords.unlockedFeats.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier
@@ -174,8 +174,14 @@ fun TitleScreen(
                     ) {
                         val bestCycle = if (runRecords.highestNgPlusCycle > 0) "NG+${runRecords.highestNgPlusCycle}" else "Std"
                         val fastest = runRecords.bestClearTick?.let { "${it}t" } ?: "--"
+                        val featCount = runRecords.unlockedFeats.size
+                        val summaryText = if (runRecords.totalVictories > 0) {
+                            "Clears ${runRecords.totalVictories} · Best $bestCycle · Fastest $fastest · Feats $featCount/8"
+                        } else {
+                            "Hall of Records · Feats $featCount/8 Unlocked"
+                        }
                         Text(
-                            text = "Clears ${runRecords.totalVictories} · Best $bestCycle · Fastest $fastest · Slain ${runRecords.totalMonstersSlain}",
+                            text = summaryText,
                             color = tokens.accentPrimary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,

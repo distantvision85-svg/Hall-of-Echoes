@@ -23,14 +23,19 @@ import androidx.compose.ui.window.Dialog
 fun SettingsDialog(
     isMuted: Boolean,
     isSleeping: Boolean,
+    showCornerMinimap: Boolean = true,
     activeCheatCount: Int,
     codexDiscovered: Int = 0,
     codexTotal: Int = 0,
     bestiaryDiscovered: Int = 0,
     bestiaryTotal: Int = 5,
+    featsUnlocked: Int = 0,
+    featsTotal: Int = 8,
     onOpenAutomap: () -> Unit,
     onOpenCodex: () -> Unit = {},
     onOpenBestiary: () -> Unit = {},
+    onOpenFeats: () -> Unit = {},
+    onToggleMinimap: () -> Unit = {},
     onToggleMute: () -> Unit,
     onToggleSleep: () -> Unit,
     onOpenSaves: () -> Unit,
@@ -168,6 +173,28 @@ fun SettingsDialog(
                         }
                     )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CobbleUtilityTile(
+                        title = "FEATS",
+                        subtitle = "$featsUnlocked/$featsTotal unlocked",
+                        cobble = cobble,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            onDismiss()
+                            onOpenFeats()
+                        }
+                    )
+                    CobbleUtilityTile(
+                        title = if (showCornerMinimap) "RADAR: ON" else "RADAR: OFF",
+                        subtitle = "5x5 corner minimap",
+                        cobble = cobble,
+                        modifier = Modifier.weight(1f),
+                        onClick = onToggleMinimap
+                    )
+                }
 
                 // Semi-hidden Arcane Cheat Seal (tap 5x to reveal Forbidden Echoes button)
                 if (sealUnlocked) {
@@ -192,7 +219,7 @@ fun SettingsDialog(
                 } else {
                     val remaining = (5 - sealTapCount).coerceAtLeast(1)
                     val sealHint = if (sealTapCount == 0) {
-                        "Hall of Echoes v2.3.0 · Arcane Seal"
+                        "Hall of Echoes v2.4.0 · Arcane Seal"
                     } else {
                         "Arcane Seal stirs… ($remaining more)"
                     }

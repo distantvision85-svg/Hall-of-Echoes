@@ -16,8 +16,10 @@ import com.hallofechoes.game.engine.*
 fun SpellbookDialog(
     caster: Champion,
     infiniteMana: Boolean,
+    quickCastSpells: List<String> = emptyList(),
     onQueueSpell: (powerRune: String, sequence: List<String>) -> Unit,
     onCastSpell: (powerRune: String, sequence: List<String>) -> Unit,
+    onPinQuickCast: (slotIndex: Int, spellName: String) -> Unit = { _, _ -> },
     onDismiss: () -> Unit
 ) {
     val bp = LocalUiBlueprint.current
@@ -169,6 +171,29 @@ fun SpellbookDialog(
                                             if (spell.requiresEmptyFlask && !hasFlask) "Need Flask" else "Cast",
                                             fontSize = 12.sp
                                         )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    (0 until 3).forEach { slotIdx ->
+                                        val pinnedHere = quickCastSpells.getOrNull(slotIdx) == spell.name
+                                        FilledTonalButton(
+                                            onClick = { onPinQuickCast(slotIdx, spell.name) },
+                                            contentPadding = PaddingValues(horizontal = 4.dp),
+                                            colors = ButtonDefaults.filledTonalButtonColors(
+                                                containerColor = if (pinnedHere) tokens.tabActiveBg else tokens.buttonFill,
+                                                contentColor = if (pinnedHere) tokens.accentPrimary else tokens.textMuted
+                                            ),
+                                            modifier = Modifier.weight(1f).height(34.dp)
+                                        ) {
+                                            Text(
+                                                text = if (pinnedHere) "Slot ${slotIdx + 1} ★" else "Pin ${slotIdx + 1}",
+                                                fontSize = 10.sp,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                 }
                             }
