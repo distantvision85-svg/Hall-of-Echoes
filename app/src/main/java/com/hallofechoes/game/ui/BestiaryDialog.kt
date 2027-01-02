@@ -41,10 +41,7 @@ fun BestiaryDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = tokens.modalCard,
-            border = BorderStroke(2.dp, tokens.bronzeTrim),
+        AncientScrollSurface(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .heightIn(max = 640.dp)

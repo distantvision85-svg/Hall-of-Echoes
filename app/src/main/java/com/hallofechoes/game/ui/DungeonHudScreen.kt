@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +71,15 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     val ambienceVolume by viewModel.ambienceVolume.collectAsState()
     val showCornerMinimap by viewModel.showCornerMinimap.collectAsState()
     val swipeToTurnEnabled by viewModel.swipeToTurnEnabled.collectAsState()
+    val invertSwipeTurn by viewModel.invertSwipeTurn.collectAsState()
+    val hapticsEnabled by viewModel.hapticsEnabled.collectAsState()
+    val keepScreenOn by viewModel.keepScreenOn.collectAsState()
+    val autoSaveEnabled by viewModel.autoSaveEnabled.collectAsState()
+    val rootView = LocalView.current
+    DisposableEffect(rootView, keepScreenOn) {
+        rootView.keepScreenOn = keepScreenOn
+        onDispose { rootView.keepScreenOn = false }
+    }
     val rootFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { rootFocusRequester.requestFocus() } }
     val latestFeatToast by viewModel.latestFeatToast.collectAsState()
@@ -128,8 +138,8 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
         label = "gear_spin"
     )
 
-    LaunchedEffect(state.soundSeq) {
-        if (state.soundSeq > 0L) {
+    LaunchedEffect(state.soundSeq, hapticsEnabled) {
+        if (hapticsEnabled && state.soundSeq > 0L) {
             when (state.lastSoundEvent) {
                 SoundEvent.HURT, SoundEvent.ATTACK, SoundEvent.SPELL, SoundEvent.BOSS_PHASE, SoundEvent.VICTORY ->
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -148,7 +158,20 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             isSleeping = state.isSleeping,
             showCornerMinimap = showCornerMinimap,
             swipeToTurnEnabled = swipeToTurnEnabled,
+            invertSwipeTurn = invertSwipeTurn,
+            hapticsEnabled = hapticsEnabled,
+            keepScreenOn = keepScreenOn,
+            autoSaveEnabled = autoSaveEnabled,
             activeCheatCount = state.cheats.activeCount,
+            floorName = state.currentLevel.name,
+            floorNumber = state.currentLevelIndex + 1,
+            difficultyMode = state.difficulty,
+            aliveCount = state.champions.count { it.isAlive },
+            partySize = state.champions.size,
+            monstersSlain = state.monstersSlain,
+            ticksElapsed = state.tick,
+            runRecords = runRecords,
+            saveSlots = saveSlots,
             codexDiscovered = codexPlaques.count { it.discovered },
             codexTotal = codexPlaques.size,
             bestiaryDiscovered = bestiary.count { it.discovered },
@@ -161,6 +184,10 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             onOpenFeats = { showFeats = true },
             onToggleMinimap = { viewModel.toggleCornerMinimap() },
             onToggleSwipeToTurn = { viewModel.toggleSwipeToTurn() },
+            onToggleInvertSwipeTurn = { viewModel.toggleInvertSwipeTurn() },
+            onToggleHaptics = { viewModel.toggleHapticsEnabled() },
+            onToggleKeepScreenOn = { viewModel.toggleKeepScreenOn() },
+            onToggleAutoSave = { viewModel.toggleAutoSaveEnabled() },
             sfxVolume = sfxVolume,
             ambienceVolume = ambienceVolume,
             onSfxVolumeChange = { viewModel.setSfxVolume(it) },
@@ -169,6 +196,11 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             onToggleMute = { viewModel.toggleMute() },
             onToggleSleep = { viewModel.toggleSleep() },
             onOpenSaves = { showSaveSlots = true },
+            onSaveSlot = { viewModel.saveToSlot(it) },
+            onLoadSlot = { viewModel.loadFromSlot(it) },
+            onDeleteSlot = { viewModel.deleteSlot(it) },
+            onNewGame = { viewModel.startNewExpedition() },
+            onReturnToTitle = onReturnToTitle,
             onOpenCheatMenu = { showCheatMenu = true },
             onDismiss = { showSettings = false }
         )
@@ -265,43 +297,41 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
 
     pendingMirror?.let { mirror ->
         val mChamp = mirror.champion
-        AlertDialog(
-            onDismissRequest = { pendingMirror = null },
-            containerColor = tokens.modalCard,
-            title = {
-                Text(
-                    "Echo Mirror: ${mChamp.name}",
-                    color = tokens.accentPrimary,
-                    fontWeight = FontWeight.Bold
+        AncientScrollDialog(
+            title = "Echo Mirror: ${mChamp.name}",
+            subtitle = "${mChamp.title} — HP ${mChamp.maxHp} • STA ${mChamp.maxStamina} • MP ${mChamp.maxMana}",
+            onDismiss = { pendingMirror = null },
+            warmParchment = true,
+            footerActions = {
+                WaxSealButton(
+                    label = "Reincarnate",
+                    primary = false,
+                    warmParchment = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        viewModel.recruitMirrorChampion(mirror.id, reincarnate = true)
+                        pendingMirror = null
+                    }
                 )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        "${mChamp.title} — HP ${mChamp.maxHp} • STA ${mChamp.maxStamina} • MP ${mChamp.maxMana}",
-                        color = tokens.textPrimary,
-                        fontSize = 13.sp
-                    )
-                    Text(
-                        "Resurrect keeps their starting skills. Reincarnate resets skills to 0 in exchange for +10 HP, +8 STA, and +4 to all attributes.",
-                        color = tokens.textMuted,
-                        fontSize = 12.sp
-                    )
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.recruitMirrorChampion(mirror.id, reincarnate = false)
-                    pendingMirror = null
-                }) { Text("Resurrect") }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = {
-                    viewModel.recruitMirrorChampion(mirror.id, reincarnate = true)
-                    pendingMirror = null
-                }) { Text("Reincarnate") }
+                WaxSealButton(
+                    label = "Resurrect",
+                    primary = true,
+                    warmParchment = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        viewModel.recruitMirrorChampion(mirror.id, reincarnate = false)
+                        pendingMirror = null
+                    }
+                )
             }
-        )
+        ) {
+            Text(
+                "Resurrect keeps their starting skills. Reincarnate resets skills to 0 in exchange for +10 HP, +8 STA, and +4 to all attributes.",
+                color = tokens.parchmentInk,
+                fontFamily = FontFamily.Serif,
+                fontSize = 12.sp
+            )
+        }
     }
 
     inspectedChampIndex?.let { idx ->
@@ -326,28 +356,37 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
 
     val partyFallen = state.champions.isNotEmpty() && state.champions.none { it.isAlive }
     if (partyFallen) {
-        AlertDialog(
-            onDismissRequest = {},
-            containerColor = tokens.modalCard,
-            title = {
-                Text("Your Party Has Fallen", color = tokens.danger, fontWeight = FontWeight.Bold)
-            },
-            text = {
-                Text(
-                    "Silence claims the Hall of Echoes. Load a saved slot or begin a fresh expedition.",
-                    color = tokens.textPrimary,
-                    fontSize = 13.sp
-                )
-            },
-            confirmButton = {
-                Button(onClick = { viewModel.startNewExpedition() }) { Text("New Expedition") }
-            },
-            dismissButton = {
+        AncientScrollDialog(
+            title = "Your Party Has Fallen",
+            subtitle = "The Labyrinth Claims Its Echo",
+            onDismiss = {},
+            warmParchment = true,
+            footerActions = {
                 if (saveSlots.any { it.exists }) {
-                    OutlinedButton(onClick = { showSaveSlots = true }) { Text("Load Save") }
+                    WaxSealButton(
+                        label = "Load Save",
+                        primary = false,
+                        warmParchment = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = { showSaveSlots = true }
+                    )
                 }
+                WaxSealButton(
+                    label = "New Expedition",
+                    primary = true,
+                    warmParchment = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = { viewModel.startNewExpedition() }
+                )
             }
-        )
+        ) {
+            Text(
+                "Silence claims the Hall of Echoes. Load a saved slot or begin a fresh expedition.",
+                color = tokens.parchmentInk,
+                fontFamily = FontFamily.Serif,
+                fontSize = 13.sp
+            )
+        }
     }
 
     val mirrorAhead = GameEngine.facingMirror(state)
@@ -588,8 +627,8 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 showMinimap = showCornerMinimap,
                 onToggleMinimap = { viewModel.toggleCornerMinimap() },
                 swipeToTurnEnabled = swipeToTurnEnabled,
-                onSwipeTurnLeft = { viewModel.turnLeft() },
-                onSwipeTurnRight = { viewModel.turnRight() },
+                onSwipeTurnLeft = { if (invertSwipeTurn) viewModel.turnRight() else viewModel.turnLeft() },
+                onSwipeTurnRight = { if (invertSwipeTurn) viewModel.turnLeft() else viewModel.turnRight() },
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()

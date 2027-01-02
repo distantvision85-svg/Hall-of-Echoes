@@ -37,10 +37,7 @@ fun LoreCodexDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            color = tokens.modalCard,
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(2.dp, tokens.bronzeTrim),
+        AncientScrollSurface(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .heightIn(max = 640.dp)

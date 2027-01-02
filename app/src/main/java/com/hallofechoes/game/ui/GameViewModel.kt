@@ -62,6 +62,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _swipeToTurnEnabled = MutableStateFlow(prefs.getBoolean("swipe_to_turn", true))
     val swipeToTurnEnabled: StateFlow<Boolean> = _swipeToTurnEnabled.asStateFlow()
 
+    private val _invertSwipeTurn = MutableStateFlow(prefs.getBoolean("invert_swipe_turn", false))
+    val invertSwipeTurn: StateFlow<Boolean> = _invertSwipeTurn.asStateFlow()
+
+    private val _hapticsEnabled = MutableStateFlow(prefs.getBoolean("haptics_enabled", true))
+    val hapticsEnabled: StateFlow<Boolean> = _hapticsEnabled.asStateFlow()
+
+    private val _keepScreenOn = MutableStateFlow(prefs.getBoolean("keep_screen_on", true))
+    val keepScreenOn: StateFlow<Boolean> = _keepScreenOn.asStateFlow()
+
+    private val _autoSaveEnabled = MutableStateFlow(prefs.getBoolean("auto_save_enabled", true))
+    val autoSaveEnabled: StateFlow<Boolean> = _autoSaveEnabled.asStateFlow()
+
+    private var lastAutoSavedFloor = _state.value.currentLevelIndex
+
     @Volatile
     private var recordedVictoryForCurrentRun: Boolean = _state.value.hasWon
 
@@ -94,6 +108,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             }
                         }
                     }
+                }
+                if (_autoSaveEnabled.value && s.currentLevelIndex != lastAutoSavedFloor && s.champions.any { it.isAlive }) {
+                    lastAutoSavedFloor = s.currentLevelIndex
+                    saveToSlot(1)
                 }
                 val wantAmbience = !isPaused && !s.isSleeping
                 if (s.currentLevelIndex != lastAmbienceLevel || wantAmbience != lastAmbienceActive) {
@@ -229,6 +247,30 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val next = !_swipeToTurnEnabled.value
         _swipeToTurnEnabled.value = next
         prefs.edit().putBoolean("swipe_to_turn", next).apply()
+    }
+
+    fun toggleInvertSwipeTurn() {
+        val next = !_invertSwipeTurn.value
+        _invertSwipeTurn.value = next
+        prefs.edit().putBoolean("invert_swipe_turn", next).apply()
+    }
+
+    fun toggleHapticsEnabled() {
+        val next = !_hapticsEnabled.value
+        _hapticsEnabled.value = next
+        prefs.edit().putBoolean("haptics_enabled", next).apply()
+    }
+
+    fun toggleKeepScreenOn() {
+        val next = !_keepScreenOn.value
+        _keepScreenOn.value = next
+        prefs.edit().putBoolean("keep_screen_on", next).apply()
+    }
+
+    fun toggleAutoSaveEnabled() {
+        val next = !_autoSaveEnabled.value
+        _autoSaveEnabled.value = next
+        prefs.edit().putBoolean("auto_save_enabled", next).apply()
     }
 
     fun forgeUpgradeEquipped(champIndex: Int, slot: EquipmentSlot) =

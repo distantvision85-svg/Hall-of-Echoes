@@ -1,10 +1,17 @@
 package com.hallofechoes.game.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -27,112 +34,149 @@ fun SaveSlotsDialog(
     allowSave: Boolean = true,
     onReturnToTitle: (() -> Unit)? = null
 ) {
-    val bp = LocalUiBlueprint.current
-    val tokens = bp.tokens
-    val touchH = bp.layout.minTouchTargetDp.dp
+    val tokens = LocalUiBlueprint.current.tokens
+    var confirmDeleteSlot by remember { mutableStateOf<Int?>(null) }
+    var confirmNewRun by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = tokens.modalCard,
-        title = {
-            Text(
-                "Expedition Menu & Saves",
-                color = tokens.accentPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                slots.forEach { slot ->
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = tokens.elevatedSurfaceBg),
-                        modifier = Modifier.fillMaxWidth()
+    AncientScrollDialog(
+        title = "Expedition Ledger & Saves",
+        subtitle = "${slots.count { it.exists }} of ${slots.size} chronicle slots occupied",
+        onDismiss = onDismiss
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            slots.forEach { slot ->
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(tokens.slotRecess)
+                        .border(1.dp, if (slot.exists) tokens.bronzeTrim else tokens.slotIronBorder, RoundedCornerShape(7.dp))
+                        .padding(9.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            modifier = Modifier.padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
+                        Text(
+                            text = "Slot ${slot.slotNumber}: ${slot.floorName}",
+                            color = if (slot.exists) tokens.accentPrimary else tokens.textMuted,
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (slot.exists) {
                             Text(
-                                "Slot ${slot.slotNumber}: ${slot.floorName}",
-                                color = tokens.textPrimary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
+                                text = "${slot.partySize} heroes · T${slot.tick}",
+                                color = tokens.textMuted,
+                                fontSize = 10.sp
                             )
-                            if (slot.exists) {
-                                Text(
-                                    "Party: ${slot.partySize} · Tick ${slot.tick}",
-                                    color = tokens.textMuted,
-                                    fontSize = 11.sp
+                        }
+                    }
+
+                    if (confirmDeleteSlot == slot.slotNumber) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            WaxSealButton(
+                                label = "Keep Slot",
+                                primary = false,
+                                modifier = Modifier.weight(1f),
+                                onClick = { confirmDeleteSlot = null }
+                            )
+                            WaxSealButton(
+                                label = "Confirm Erase",
+                                primary = true,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    onDeleteSlot(slot.slotNumber)
+                                    confirmDeleteSlot = null
+                                }
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (allowSave) {
+                                WaxSealButton(
+                                    label = "Save",
+                                    primary = true,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        onSaveSlot(slot.slotNumber)
+                                        onDismiss()
+                                    }
                                 )
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                if (allowSave) {
-                                    Button(
-                                        onClick = {
-                                            onSaveSlot(slot.slotNumber)
-                                            onDismiss()
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 8.dp),
-                                        modifier = Modifier.weight(1f).height(touchH)
-                                    ) {
-                                        Text("Save", fontSize = 12.sp)
-                                    }
+                            WaxSealButton(
+                                label = "Load",
+                                primary = !allowSave,
+                                enabled = slot.exists,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    onLoadSlot(slot.slotNumber)
+                                    onDismiss()
                                 }
-                                OutlinedButton(
-                                    onClick = {
-                                        onLoadSlot(slot.slotNumber)
-                                        onDismiss()
-                                    },
-                                    enabled = slot.exists,
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                    modifier = Modifier.weight(1f).height(touchH)
-                                ) {
-                                    Text("Load", fontSize = 12.sp)
-                                }
-                                OutlinedButton(
-                                    onClick = { onDeleteSlot(slot.slotNumber) },
-                                    enabled = slot.exists,
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                    modifier = Modifier.height(touchH)
-                                ) {
-                                    Text("Del", fontSize = 12.sp, color = tokens.danger)
-                                }
-                            }
+                            )
+                            WaxSealButton(
+                                label = "Del",
+                                primary = false,
+                                enabled = slot.exists,
+                                onClick = { confirmDeleteSlot = slot.slotNumber }
+                            )
                         }
                     }
                 }
-
-                OutlinedButton(
-                    onClick = {
-                        onNewGame()
-                        onDismiss()
-                    },
-                    modifier = Modifier.fillMaxWidth().height(touchH)
-                ) {
-                    Text("Start New Expedition", color = tokens.accentPrimary, fontSize = 13.sp)
-                }
-
-                if (onReturnToTitle != null) {
-                    TextButton(
-                        onClick = {
-                            onDismiss()
-                            onReturnToTitle()
-                        },
-                        modifier = Modifier.fillMaxWidth().height(touchH)
-                    ) {
-                        Text("Return to Title Screen", color = tokens.textMuted, fontSize = 13.sp)
-                    }
-                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = tokens.accentPrimary)
+
+            if (confirmNewRun) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    WaxSealButton(
+                        label = "Cancel",
+                        primary = false,
+                        modifier = Modifier.weight(1f),
+                        onClick = { confirmNewRun = false }
+                    )
+                    WaxSealButton(
+                        label = "Confirm Fresh Run",
+                        primary = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            onNewGame()
+                            onDismiss()
+                        }
+                    )
+                }
+            } else {
+                WaxSealButton(
+                    label = "Start New Expedition",
+                    primary = false,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { confirmNewRun = true }
+                )
+            }
+
+            if (onReturnToTitle != null) {
+                WaxSealButton(
+                    label = "Return to Title Screen",
+                    primary = false,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        onDismiss()
+                        onReturnToTitle()
+                    }
+                )
             }
         }
-    )
+    }
 }

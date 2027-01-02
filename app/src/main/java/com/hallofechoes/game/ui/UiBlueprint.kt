@@ -48,7 +48,20 @@ data class ThemeTokenSpec(
     val gemRuby: String = "#DA3A3A",
     val gemEmerald: String = "#38C66C",
     val gemSapphire: String = "#4094EC",
-    val gemTopaz: String = "#EBAE34"
+    val gemTopaz: String = "#EBAE34",
+    val parchmentLight: String = "#E8D8B5",
+    val parchmentMid: String = "#D6C093",
+    val parchmentEdge: String = "#AE905C",
+    val parchmentInk: String = "#26180D",
+    val parchmentInkMuted: String = "#59412A",
+    val scrollVellumDark: String = "#221A13",
+    val scrollRoller: String = "#5C3C22",
+    val scrollRollerHighlight: String = "#8E613B",
+    val waxSeal: String = "#8F221B",
+    val tomeLeather: String = "#2C1812",
+    val tomeSpine: String = "#180D0A",
+    val slotRecess: String = "#14100D",
+    val slotIronBorder: String = "#66533D"
 )
 
 @Serializable
@@ -121,7 +134,20 @@ data class ResolvedThemeTokens(
     val gemRuby: Color,
     val gemEmerald: Color,
     val gemSapphire: Color,
-    val gemTopaz: Color
+    val gemTopaz: Color,
+    val parchmentLight: Color,
+    val parchmentMid: Color,
+    val parchmentEdge: Color,
+    val parchmentInk: Color,
+    val parchmentInkMuted: Color,
+    val scrollVellumDark: Color,
+    val scrollRoller: Color,
+    val scrollRollerHighlight: Color,
+    val waxSeal: Color,
+    val tomeLeather: Color,
+    val tomeSpine: Color,
+    val slotRecess: Color,
+    val slotIronBorder: Color
 ) {
     fun runeElementColor(rune: String, index: Int = 0): Color = when (rune.uppercase()) {
         "SOL", "LO", "FUL", "IR", "VEN" -> runeSol
@@ -232,7 +258,20 @@ object UiBlueprintLoader {
             gemRuby = parseHexColor(t.gemRuby),
             gemEmerald = parseHexColor(t.gemEmerald),
             gemSapphire = parseHexColor(t.gemSapphire),
-            gemTopaz = parseHexColor(t.gemTopaz)
+            gemTopaz = parseHexColor(t.gemTopaz),
+            parchmentLight = parseHexColor(t.parchmentLight),
+            parchmentMid = parseHexColor(t.parchmentMid),
+            parchmentEdge = parseHexColor(t.parchmentEdge),
+            parchmentInk = parseHexColor(t.parchmentInk),
+            parchmentInkMuted = parseHexColor(t.parchmentInkMuted),
+            scrollVellumDark = parseHexColor(t.scrollVellumDark),
+            scrollRoller = parseHexColor(t.scrollRoller),
+            scrollRollerHighlight = parseHexColor(t.scrollRollerHighlight),
+            waxSeal = parseHexColor(t.waxSeal),
+            tomeLeather = parseHexColor(t.tomeLeather),
+            tomeSpine = parseHexColor(t.tomeSpine),
+            slotRecess = parseHexColor(t.slotRecess),
+            slotIronBorder = parseHexColor(t.slotIronBorder)
         )
         val resolvedBiomes = spec.biomes.ifEmpty {
             listOf(BiomeSpec(levelIndex = 0, name = "Hall of Echoes"))
