@@ -552,19 +552,19 @@ object GameEngine {
 
     fun allLorePlaques(state: GameState): List<LorePlaqueEntry> =
         state.levels.flatMap { level ->
-            level.tiles
-                .filter { it.type == TileType.WALL && !it.wallInscription.isNullOrBlank() }
-                .map { tile ->
-                    val key = "${level.levelIndex}:${tile.x},${tile.y}"
-                    LorePlaqueEntry(
-                        levelIndex = level.levelIndex,
-                        levelName = level.name,
-                        x = tile.x,
-                        y = tile.y,
-                        text = tile.wallInscription!!,
-                        discovered = key in state.discoveredInscriptions
-                    )
-                }
+            level.tiles.mapNotNull { tile ->
+                val text = tile.wallInscription?.takeIf { tile.type == TileType.WALL && it.isNotBlank() }
+                    ?: return@mapNotNull null
+                val key = "${level.levelIndex}:${tile.x},${tile.y}"
+                LorePlaqueEntry(
+                    levelIndex = level.levelIndex,
+                    levelName = level.name,
+                    x = tile.x,
+                    y = tile.y,
+                    text = text,
+                    discovered = key in state.discoveredInscriptions
+                )
+            }
         }
 
     fun hasPressurePlateAt(level: DungeonLevel, x: Int, y: Int): Boolean =
@@ -734,6 +734,25 @@ object GameEngine {
                     )
                     next = appendLog(next, "You descend into ${destLevel.name}.")
                 }
+            } else if (next.currentLevelIndex >= 5 || next.hasWon) {
+                val nextDepth = (nextIdx - 4).coerceAtLeast(1)
+                val seed = (next.tick * 31L + nextIdx * 997L + 17L).coerceAtLeast(1L)
+                val destLevel = createAbyssLevel(seed = seed, depth = nextDepth)
+                val landing = destLevel.tiles.firstOrNull { it.type == TileType.STAIRS_UP }
+                    ?: destLevel.tiles.firstOrNull { it.isPassable() }
+                if (landing != null) {
+                    next = next.copy(
+                        levels = next.levels + destLevel,
+                        currentLevelIndex = nextIdx,
+                        partyX = landing.x,
+                        partyY = landing.y,
+                        hasWon = false,
+                        projectiles = emptyList()
+                    )
+                    next = appendLog(next, "You descend deeper into ${destLevel.name}.")
+                }
+            } else {
+                next = appendLog(next, "The stairs descending further are sealed.")
             }
         } else if (targetTile.type == TileType.STAIRS_UP) {
             val prevIdx = next.currentLevelIndex - 1

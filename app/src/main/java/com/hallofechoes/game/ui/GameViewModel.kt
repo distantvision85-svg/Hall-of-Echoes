@@ -1,10 +1,12 @@
 package com.hallofechoes.game.ui
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hallofechoes.game.audio.SoundEngine
 import com.hallofechoes.game.engine.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,16 +21,24 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val json = Json { ignoreUnknownKeys = true }
     private val appContext = application
 
+    private val prefs = appContext.getSharedPreferences("hall_of_echoes_prefs", Context.MODE_PRIVATE)
     private val soundEngine = SoundEngine()
     private var lastPlayedSoundSeq = 0L
+    @Volatile
+    private var ironmanSlotPurged = false
+    private var lastAmbienceLevel = -1
+    private var lastAmbienceActive = false
+    private var lastFeatEvalTick = -1L
+    private var lastFeatLevel = -1
+    private var lastFeatKills = -1
 
-    private val _isMuted = MutableStateFlow(false)
+    private val _isMuted = MutableStateFlow(prefs.getBoolean("is_muted", false))
     val isMuted: StateFlow<Boolean> = _isMuted.asStateFlow()
 
-    private val _sfxVolume = MutableStateFlow(1.0f)
+    private val _sfxVolume = MutableStateFlow(prefs.getFloat("sfx_volume", 1.0f).coerceIn(0f, 1f))
     val sfxVolume: StateFlow<Float> = _sfxVolume.asStateFlow()
 
-    private val _ambienceVolume = MutableStateFlow(0.75f)
+    private val _ambienceVolume = MutableStateFlow(prefs.getFloat("ambience_volume", 0.75f).coerceIn(0f, 1f))
     val ambienceVolume: StateFlow<Float> = _ambienceVolume.asStateFlow()
 
     @Volatile
@@ -46,12 +56,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _latestFeatToast = MutableStateFlow<String?>(null)
     val latestFeatToast: StateFlow<String?> = _latestFeatToast.asStateFlow()
 
-    private val _showCornerMinimap = MutableStateFlow(true)
+    private val _showCornerMinimap = MutableStateFlow(prefs.getBoolean("show_corner_minimap", true))
     val showCornerMinimap: StateFlow<Boolean> = _showCornerMinimap.asStateFlow()
 
+    @Volatile
     private var recordedVictoryForCurrentRun: Boolean = _state.value.hasWon
 
     init {
+        soundEngine.isMuted = _isMuted.value
+        soundEngine.sfxVolume = _sfxVolume.value
+        soundEngine.ambienceVolume = _ambienceVolume.value
         viewModelScope.launch {
             while (isActive) {
                 delay(166L)
@@ -66,35 +80,50 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     lastPlayedSoundSeq = s.soundSeq
                     s.lastSoundEvent?.let { soundEngine.play(it) }
                 }
-                if (s.ironmanDefeated) {
-                    runCatching {
-                        if (slotFile(1).exists()) {
-                            slotFile(1).delete()
-                            _saveSlots.value = readSlotSummaries()
+                if (s.ironmanDefeated && !ironmanSlotPurged) {
+                    ironmanSlotPurged = true
+                    viewModelScope.launch(Dispatchers.IO) {
+                        runCatching {
+                            val s1 = slotFile(1)
+                            if (s1.exists()) {
+                                s1.delete()
+                                _saveSlots.value = readSlotSummaries()
+                            }
                         }
                     }
                 }
-                soundEngine.updateBiomeAmbience(
-                    levelIndex = s.currentLevelIndex,
-                    active = !isPaused && !s.isSleeping
-                )
+                val wantAmbience = !isPaused && !s.isSleeping
+                if (s.currentLevelIndex != lastAmbienceLevel || wantAmbience != lastAmbienceActive) {
+                    lastAmbienceLevel = s.currentLevelIndex
+                    lastAmbienceActive = wantAmbience
+                    soundEngine.updateBiomeAmbience(
+                        levelIndex = s.currentLevelIndex,
+                        active = wantAmbience
+                    )
+                }
                 if (s.hasWon && !recordedVictoryForCurrentRun) {
                     recordedVictoryForCurrentRun = true
                     val prevFeats = _runRecords.value.unlockedFeats
                     val updated = GameEngine.recordVictory(_runRecords.value, s)
                     _runRecords.value = updated
-                    writeRunRecords(updated)
+                    writeRunRecordsAsync(updated)
                     val firstNew = GameEngine.expeditionFeatCatalog.firstOrNull {
                         it.id in updated.unlockedFeats && it.id !in prevFeats
                     }
                     if (firstNew != null) {
                         _latestFeatToast.value = "Feat Unlocked: ${firstNew.title}"
                     }
-                } else {
+                } else if (
+                    s.tick != lastFeatEvalTick &&
+                    (s.tick % 6L == 0L || s.currentLevelIndex != lastFeatLevel || s.monstersSlain != lastFeatKills)
+                ) {
+                    lastFeatEvalTick = s.tick
+                    lastFeatLevel = s.currentLevelIndex
+                    lastFeatKills = s.monstersSlain
                     val (featUpdated, newlyUnlocked) = GameEngine.evaluateFeats(_runRecords.value, s)
                     if (newlyUnlocked.isNotEmpty()) {
                         _runRecords.value = featUpdated
-                        writeRunRecords(featUpdated)
+                        writeRunRecordsAsync(featUpdated)
                         _latestFeatToast.value = "Feat Unlocked: ${newlyUnlocked.first().title}"
                     }
                 }
@@ -127,9 +156,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun writeRunRecords(records: RunRecords) {
-        runCatching {
-            atomicWriteText(recordsFile(), json.encodeToString(RunRecords.serializer(), records))
+    private fun writeRunRecordsAsync(records: RunRecords) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                atomicWriteText(recordsFile(), json.encodeToString(RunRecords.serializer(), records))
+            }
         }
     }
 
@@ -180,10 +211,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val next = !_isMuted.value
         _isMuted.value = next
         soundEngine.isMuted = next
+        prefs.edit().putBoolean("is_muted", next).apply()
     }
 
     fun toggleCornerMinimap() {
-        _showCornerMinimap.value = !_showCornerMinimap.value
+        val next = !_showCornerMinimap.value
+        _showCornerMinimap.value = next
+        prefs.edit().putBoolean("show_corner_minimap", next).apply()
     }
 
     fun dismissFeatToast() {
@@ -215,14 +249,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun restorePartyFull() = _state.update { GameEngine.restorePartyFull(it) }
 
     fun saveToSlot(slotNumber: Int = 1) {
-        if (_state.value.ironmanDefeated) {
+        val snapshot = _state.value
+        if (snapshot.ironmanDefeated) {
             _state.update { it.copy(messageLog = (it.messageLog + "Ironman slot sealed after party defeat.").takeLast(6)) }
             return
         }
-        runCatching {
-            atomicWriteText(slotFile(slotNumber), SaveSerializer.serialize(_state.value))
-            _saveSlots.value = readSlotSummaries()
-            _state.update { it.copy(messageLog = (it.messageLog + "Saved to Slot $slotNumber.").takeLast(6)) }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                atomicWriteText(slotFile(slotNumber), SaveSerializer.serialize(snapshot))
+                _saveSlots.value = readSlotSummaries()
+                _state.update { it.copy(messageLog = (it.messageLog + "Saved to Slot $slotNumber.").takeLast(6)) }
+            }
         }
     }
 
@@ -234,12 +271,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val v = volume.coerceIn(0f, 1f)
         _sfxVolume.value = v
         soundEngine.sfxVolume = v
+        prefs.edit().putFloat("sfx_volume", v).apply()
     }
 
     fun setAmbienceVolume(volume: Float) {
         val v = volume.coerceIn(0f, 1f)
         _ambienceVolume.value = v
         soundEngine.ambienceVolume = v
+        prefs.edit().putFloat("ambience_volume", v).apply()
     }
 
     fun enterEchoingAbyss(seed: Long = (System.currentTimeMillis() and 0xFFFFFL).coerceAtLeast(1L)) {
@@ -263,11 +302,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadFromSlot(slotNumber: Int = 1) {
-        val file = slotFile(slotNumber)
-        if (!file.exists()) return
-        SaveSerializer.deserialize(file.readText()).getOrNull()?.let { loaded ->
-            recordedVictoryForCurrentRun = loaded.hasWon
-            _state.value = GameEngine.revealAroundParty(loaded)
+        ironmanSlotPurged = false
+        viewModelScope.launch(Dispatchers.IO) {
+            val file = slotFile(slotNumber)
+            if (!file.exists()) return@launch
+            SaveSerializer.deserialize(file.readText()).getOrNull()?.let { loaded ->
+                recordedVictoryForCurrentRun = loaded.hasWon
+                _state.value = GameEngine.revealAroundParty(loaded)
+            }
         }
     }
 
@@ -295,6 +337,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startNewExpedition(difficulty: DifficultyMode = DifficultyMode.STANDARD) {
         recordedVictoryForCurrentRun = false
+        ironmanSlotPurged = false
         _state.value = GameEngine.applyDifficulty(createFreshExpedition(appContext), difficulty)
     }
 
