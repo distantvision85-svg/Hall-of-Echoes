@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -62,6 +63,9 @@ fun DungeonViewport(
     onInteract: () -> Unit,
     showMinimap: Boolean = true,
     onToggleMinimap: () -> Unit = {},
+    swipeToTurnEnabled: Boolean = true,
+    onSwipeTurnLeft: () -> Unit = {},
+    onSwipeTurnRight: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val blueprint = LocalUiBlueprint.current
@@ -70,6 +74,8 @@ fun DungeonViewport(
     val biome = blueprint.biomeForLevel(state.currentLevelIndex)
     val maxParticles = blueprint.layout.maxParticles.coerceIn(0, 32)
     val latestInteract by rememberUpdatedState(onInteract)
+    val latestSwipeLeft by rememberUpdatedState(onSwipeTurnLeft)
+    val latestSwipeRight by rememberUpdatedState(onSwipeTurnRight)
 
     val stepBobY = remember { Animatable(0f) }
     val turnSwayX = remember { Animatable(0f) }
@@ -140,6 +146,30 @@ fun DungeonViewport(
                 }
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = { latestInteract() })
+                }
+                .pointerInput(swipeToTurnEnabled) {
+                    if (swipeToTurnEnabled) {
+                        var totalDragX = 0f
+                        var turnedInGesture = false
+                        detectHorizontalDragGestures(
+                            onDragStart = {
+                                totalDragX = 0f
+                                turnedInGesture = false
+                            },
+                            onHorizontalDrag = { _, dragAmount ->
+                                if (!turnedInGesture) {
+                                    totalDragX += dragAmount
+                                    if (totalDragX > 64f) {
+                                        turnedInGesture = true
+                                        latestSwipeRight()
+                                    } else if (totalDragX < -64f) {
+                                        turnedInGesture = true
+                                        latestSwipeLeft()
+                                    }
+                                }
+                            }
+                        )
+                    }
                 }
         ) {
             val w = size.width

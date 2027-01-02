@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hallofechoes.game.engine.DifficultyMode
+import com.hallofechoes.game.engine.GameEngine
 import com.hallofechoes.game.engine.RunRecords
 
 @Composable
@@ -164,7 +165,7 @@ fun TitleScreen(
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center
                 )
-                if (runRecords.totalVictories > 0 || runRecords.unlockedFeats.isNotEmpty()) {
+                if (runRecords.totalVictories > 0 || runRecords.unlockedFeats.isNotEmpty() || runRecords.deepestAbyssFloor >= 6) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier
@@ -180,10 +181,12 @@ fun TitleScreen(
                         val diffTag = if (runRecords.highestDifficultyCleared.isNotBlank() && runRecords.highestDifficultyCleared != "Standard") {
                             " · ${runRecords.highestDifficultyCleared}"
                         } else ""
+                        val totalFeats = GameEngine.expeditionFeatCatalog.size
+                        val abyssTag = if (runRecords.deepestAbyssFloor >= 6) " · Abyss F${runRecords.deepestAbyssFloor}" else ""
                         val summaryText = if (runRecords.totalVictories > 0) {
-                            "Clears ${runRecords.totalVictories} · Best $bestCycle$diffTag · Fastest $fastest · Feats $featCount/8"
+                            "Clears ${runRecords.totalVictories} · Best $bestCycle$diffTag$abyssTag · Fastest $fastest · Feats $featCount/$totalFeats"
                         } else {
-                            "Hall of Records · Feats $featCount/8 Unlocked"
+                            "Hall of Records$abyssTag · Feats $featCount/$totalFeats Unlocked"
                         }
                         Text(
                             text = summaryText,

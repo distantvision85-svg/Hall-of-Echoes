@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +23,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -62,6 +70,9 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     val sfxVolume by viewModel.sfxVolume.collectAsState()
     val ambienceVolume by viewModel.ambienceVolume.collectAsState()
     val showCornerMinimap by viewModel.showCornerMinimap.collectAsState()
+    val swipeToTurnEnabled by viewModel.swipeToTurnEnabled.collectAsState()
+    val rootFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { rootFocusRequester.requestFocus() } }
     val latestFeatToast by viewModel.latestFeatToast.collectAsState()
     val saveSlots by viewModel.saveSlots.collectAsState()
     val runRecords by viewModel.runRecords.collectAsState()
@@ -137,6 +148,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             isMuted = isMuted,
             isSleeping = state.isSleeping,
             showCornerMinimap = showCornerMinimap,
+            swipeToTurnEnabled = swipeToTurnEnabled,
             activeCheatCount = state.cheats.activeCount,
             codexDiscovered = codexPlaques.count { it.discovered },
             codexTotal = codexPlaques.size,
@@ -149,6 +161,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             onOpenBestiary = { showBestiary = true },
             onOpenFeats = { showFeats = true },
             onToggleMinimap = { viewModel.toggleCornerMinimap() },
+            onToggleSwipeToTurn = { viewModel.toggleSwipeToTurn() },
             sfxVolume = sfxVolume,
             ambienceVolume = ambienceVolume,
             onSfxVolumeChange = { viewModel.setSfxVolume(it) },
@@ -306,6 +319,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 onThrow = { viewModel.throwBackpackItem(idx, it) },
                 onDrop = { viewModel.dropBackpackItem(idx, it) },
                 onTransfer = { packIdx, targetIdx -> viewModel.transferBackpackItem(idx, packIdx, targetIdx) },
+                onForgeUpgrade = { slot -> viewModel.forgeUpgradeEquipped(idx, slot) },
                 onDismiss = { inspectedChampIndex = null }
             )
         }
@@ -345,10 +359,36 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     val cobbleBmp = art.uiSprite("cobble_tile")
     val runeStoneBmp = art.uiSprite("runestone_tile")
 
+    val anyModalOpen = showSettings || showCheatMenu || showSpellbook || showAutomap ||
+        showCodex || showBestiary || showFeats || showSaveSlots || showHallOfChampions ||
+        pendingMirror != null || inspectedChampIndex != null || partyFallen
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(tokens.shellBg)
+            .focusRequester(rootFocusRequester)
+            .focusable()
+            .onPreviewKeyEvent { keyEvent ->
+                if (anyModalOpen || keyEvent.type != KeyEventType.KeyDown) {
+                    false
+                } else {
+                    when (keyEvent.key) {
+                        Key.W, Key.DirectionUp -> { viewModel.moveForward(); true }
+                        Key.S, Key.DirectionDown -> { viewModel.moveBackward(); true }
+                        Key.A, Key.DirectionLeft, Key.ButtonL1 -> { viewModel.turnLeft(); true }
+                        Key.D, Key.DirectionRight, Key.ButtonR1 -> { viewModel.turnRight(); true }
+                        Key.Q -> { viewModel.strafeLeft(); true }
+                        Key.E -> { viewModel.strafeRight(); true }
+                        Key.Spacebar, Key.Enter, Key.ButtonA -> { viewModel.attack(activeIdx); true }
+                        Key.F, Key.ButtonX -> { viewModel.interact(); true }
+                        Key.H, Key.ButtonY -> { viewModel.quickHealParty(); true }
+                        Key.M -> { showAutomap = true; true }
+                        Key.I, Key.ButtonB -> { inspectedChampIndex = activeIdx; true }
+                        else -> false
+                    }
+                }
+            }
     ) {
         Column(
             modifier = Modifier
@@ -505,6 +545,9 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 onInteract = { viewModel.interact() },
                 showMinimap = showCornerMinimap,
                 onToggleMinimap = { viewModel.toggleCornerMinimap() },
+                swipeToTurnEnabled = swipeToTurnEnabled,
+                onSwipeTurnLeft = { viewModel.turnLeft() },
+                onSwipeTurnRight = { viewModel.turnRight() },
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()

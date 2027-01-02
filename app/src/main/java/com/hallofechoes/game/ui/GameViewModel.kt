@@ -59,6 +59,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _showCornerMinimap = MutableStateFlow(prefs.getBoolean("show_corner_minimap", true))
     val showCornerMinimap: StateFlow<Boolean> = _showCornerMinimap.asStateFlow()
 
+    private val _swipeToTurnEnabled = MutableStateFlow(prefs.getBoolean("swipe_to_turn", true))
+    val swipeToTurnEnabled: StateFlow<Boolean> = _swipeToTurnEnabled.asStateFlow()
+
     @Volatile
     private var recordedVictoryForCurrentRun: Boolean = _state.value.hasWon
 
@@ -121,9 +124,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     lastFeatLevel = s.currentLevelIndex
                     lastFeatKills = s.monstersSlain
                     val (featUpdated, newlyUnlocked) = GameEngine.evaluateFeats(_runRecords.value, s)
-                    if (newlyUnlocked.isNotEmpty()) {
+                    if (featUpdated != _runRecords.value) {
                         _runRecords.value = featUpdated
                         writeRunRecordsAsync(featUpdated)
+                    }
+                    if (newlyUnlocked.isNotEmpty()) {
                         _latestFeatToast.value = "Feat Unlocked: ${newlyUnlocked.first().title}"
                     }
                 }
@@ -219,6 +224,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _showCornerMinimap.value = next
         prefs.edit().putBoolean("show_corner_minimap", next).apply()
     }
+
+    fun toggleSwipeToTurn() {
+        val next = !_swipeToTurnEnabled.value
+        _swipeToTurnEnabled.value = next
+        prefs.edit().putBoolean("swipe_to_turn", next).apply()
+    }
+
+    fun forgeUpgradeEquipped(champIndex: Int, slot: EquipmentSlot) =
+        _state.update { GameEngine.forgeUpgradeEquipped(it, champIndex, slot) }
 
     fun dismissFeatToast() {
         _latestFeatToast.value = null

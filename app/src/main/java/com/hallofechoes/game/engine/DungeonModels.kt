@@ -181,7 +181,8 @@ data class Item(
     val staminaRestore: Int = 0,
     val manaRestore: Int = 0,
     val luckBonus: Int = 0,
-    val preferredSlot: EquipmentSlot? = null
+    val preferredSlot: EquipmentSlot? = null,
+    val upgradeLevel: Int = 0
 )
 
 @Serializable
@@ -514,7 +515,8 @@ data class RunRecords(
     val bestClearTick: Long? = null,
     val totalMonstersSlain: Int = 0,
     val unlockedFeats: Set<String> = emptySet(),
-    val highestDifficultyCleared: String = ""
+    val highestDifficultyCleared: String = "",
+    val deepestAbyssFloor: Int = 0
 )
 
 @Serializable
