@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
                     val vm: GameViewModel = viewModel()
                     val saveSlots by vm.saveSlots.collectAsState()
                     val runRecords by vm.runRecords.collectAsState()
+                    val updateStatus by vm.updateStatus.collectAsState()
                     var inTitleScreen by remember { mutableStateOf(true) }
 
                     LaunchedEffect(inTitleScreen) {
@@ -82,6 +83,9 @@ class MainActivity : ComponentActivity() {
                         TitleScreen(
                             saveSlots = saveSlots,
                             runRecords = runRecords,
+                            updateStatus = updateStatus,
+                            onDownloadUpdate = { vm.downloadAndInstallUpdate() },
+                            onOpenReleases = { vm.openReleasesPage() },
                             onContinue = {
                                 vm.continueLatestSave()
                                 inTitleScreen = false

@@ -75,6 +75,8 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     val hapticsEnabled by viewModel.hapticsEnabled.collectAsState()
     val keepScreenOn by viewModel.keepScreenOn.collectAsState()
     val autoSaveEnabled by viewModel.autoSaveEnabled.collectAsState()
+    val autoCheckUpdates by viewModel.autoCheckUpdates.collectAsState()
+    val updateStatus by viewModel.updateStatus.collectAsState()
     val rootView = LocalView.current
     DisposableEffect(rootView, keepScreenOn) {
         rootView.keepScreenOn = keepScreenOn
@@ -162,6 +164,8 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             hapticsEnabled = hapticsEnabled,
             keepScreenOn = keepScreenOn,
             autoSaveEnabled = autoSaveEnabled,
+            autoCheckUpdates = autoCheckUpdates,
+            updateStatus = updateStatus,
             activeCheatCount = state.cheats.activeCount,
             floorName = state.currentLevel.name,
             floorNumber = state.currentLevelIndex + 1,
@@ -188,6 +192,10 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             onToggleHaptics = { viewModel.toggleHapticsEnabled() },
             onToggleKeepScreenOn = { viewModel.toggleKeepScreenOn() },
             onToggleAutoSave = { viewModel.toggleAutoSaveEnabled() },
+            onToggleAutoCheckUpdates = { viewModel.toggleAutoCheckUpdates() },
+            onCheckForUpdates = { viewModel.checkForUpdates(silentIfOffline = false) },
+            onDownloadUpdate = { viewModel.downloadAndInstallUpdate() },
+            onOpenReleases = { viewModel.openReleasesPage() },
             sfxVolume = sfxVolume,
             ambienceVolume = ambienceVolume,
             onSfxVolumeChange = { viewModel.setSfxVolume(it) },

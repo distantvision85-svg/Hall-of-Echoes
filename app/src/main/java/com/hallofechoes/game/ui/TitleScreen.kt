@@ -20,7 +20,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.clickable
+import com.hallofechoes.game.BuildConfig
 import com.hallofechoes.game.engine.DifficultyMode
+import com.hallofechoes.game.update.UpdateStatus
 import com.hallofechoes.game.engine.GameEngine
 import com.hallofechoes.game.engine.RunRecords
 
@@ -28,6 +31,9 @@ import com.hallofechoes.game.engine.RunRecords
 fun TitleScreen(
     saveSlots: List<SaveSlotSummary>,
     runRecords: RunRecords = RunRecords(),
+    updateStatus: UpdateStatus = UpdateStatus.Idle,
+    onDownloadUpdate: () -> Unit = {},
+    onOpenReleases: () -> Unit = {},
     onContinue: () -> Unit,
     onNewExpedition: (DifficultyMode) -> Unit,
     onLoadSlot: (Int) -> Unit,
@@ -204,6 +210,37 @@ fun TitleScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val updateBannerText = when (val u = updateStatus) {
+                    is UpdateStatus.UpdateAvailable -> "Update ${u.release.tagName} Available · Tap to Download & Install"
+                    is UpdateStatus.Downloading -> "Downloading ${u.release.tagName}… ${u.progressPercent}%"
+                    is UpdateStatus.ReadyToInstall -> if (u.needsPermissionPrompt) {
+                        "Allow 'Install unknown apps', then tap to install ${u.release.tagName}"
+                    } else {
+                        "Update ${u.release.tagName} Ready · Tap to Install"
+                    }
+                    else -> null
+                }
+                if (updateBannerText != null) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(tokens.waxSeal.copy(alpha = 0.92f), RoundedCornerShape(8.dp))
+                            .border(1.dp, tokens.accentPrimary, RoundedCornerShape(8.dp))
+                            .clickable(enabled = updateStatus !is UpdateStatus.Downloading) {
+                                onDownloadUpdate()
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = updateBannerText,
+                            color = tokens.parchmentLight,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
                 if (hasAnySave) {
                     Button(
                         onClick = onContinue,
@@ -279,9 +316,10 @@ fun TitleScreen(
             }
 
             Text(
-                text = "v${bp.version} · 100% Offline · Zero Network Permissions",
+                text = "v${BuildConfig.VERSION_NAME} · Offline Gameplay · GitHub Updates",
                 color = tokens.textMuted,
-                fontSize = 11.sp
+                fontSize = 11.sp,
+                modifier = Modifier.clickable { onOpenReleases() }
             )
         }
     }
