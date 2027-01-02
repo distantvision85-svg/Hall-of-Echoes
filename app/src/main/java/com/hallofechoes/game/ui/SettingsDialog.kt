@@ -36,6 +36,11 @@ fun SettingsDialog(
     onOpenBestiary: () -> Unit = {},
     onOpenFeats: () -> Unit = {},
     onToggleMinimap: () -> Unit = {},
+    sfxVolume: Float = 1.0f,
+    ambienceVolume: Float = 0.75f,
+    onSfxVolumeChange: (Float) -> Unit = {},
+    onAmbienceVolumeChange: (Float) -> Unit = {},
+    onQuickHeal: () -> Unit = {},
     onToggleMute: () -> Unit,
     onToggleSleep: () -> Unit,
     onOpenSaves: () -> Unit,
@@ -122,6 +127,52 @@ fun SettingsDialog(
                         modifier = Modifier.weight(1f),
                         onClick = onToggleMute
                     )
+
+                // Quick-Heal Party + Independent Audio Volume Sliders (v3.0.0)
+                Button(
+                    onClick = onQuickHeal,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = tokens.surfaceBg,
+                        contentColor = tokens.accentPrimary
+                    ),
+                    border = BorderStroke(1.dp, tokens.bronzeTrim),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text(
+                        text = "Quick-Heal Most Injured Champion",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(tokens.surfaceBg)
+                        .border(1.dp, tokens.borderColor, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "SFX Volume: ${(sfxVolume * 100).toInt()}%",
+                        color = tokens.textPrimary,
+                        fontSize = 11.sp
+                    )
+                    Slider(
+                        value = sfxVolume,
+                        onValueChange = onSfxVolumeChange,
+                        valueRange = 0f..1f
+                    )
+                    Text(
+                        text = "Dungeon Ambience: ${(ambienceVolume * 100).toInt()}%",
+                        color = tokens.textPrimary,
+                        fontSize = 11.sp
+                    )
+                    Slider(
+                        value = ambienceVolume,
+                        onValueChange = onAmbienceVolumeChange,
+                        valueRange = 0f..1f
+                    )
+                }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -219,7 +270,7 @@ fun SettingsDialog(
                 } else {
                     val remaining = (5 - sealTapCount).coerceAtLeast(1)
                     val sealHint = if (sealTapCount == 0) {
-                        "Hall of Echoes v2.8.1 · Arcane Seal"
+                        "Hall of Echoes v3.0.0 · Arcane Seal"
                     } else {
                         "Arcane Seal stirs… ($remaining more)"
                     }

@@ -59,6 +59,8 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
 
     val state by viewModel.state.collectAsState()
     val isMuted by viewModel.isMuted.collectAsState()
+    val sfxVolume by viewModel.sfxVolume.collectAsState()
+    val ambienceVolume by viewModel.ambienceVolume.collectAsState()
     val showCornerMinimap by viewModel.showCornerMinimap.collectAsState()
     val latestFeatToast by viewModel.latestFeatToast.collectAsState()
     val saveSlots by viewModel.saveSlots.collectAsState()
@@ -147,6 +149,11 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             onOpenBestiary = { showBestiary = true },
             onOpenFeats = { showFeats = true },
             onToggleMinimap = { viewModel.toggleCornerMinimap() },
+            sfxVolume = sfxVolume,
+            ambienceVolume = ambienceVolume,
+            onSfxVolumeChange = { viewModel.setSfxVolume(it) },
+            onAmbienceVolumeChange = { viewModel.setAmbienceVolume(it) },
+            onQuickHeal = { viewModel.quickHealParty() },
             onToggleMute = { viewModel.toggleMute() },
             onToggleSleep = { viewModel.toggleSleep() },
             onOpenSaves = { showSaveSlots = true },
@@ -210,6 +217,10 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             onStartNewGamePlus = {
                 victoryDismissed = false
                 viewModel.startNewGamePlus()
+            },
+            onEnterEchoingAbyss = {
+                victoryDismissed = true
+                viewModel.enterEchoingAbyss()
             },
             onReturnToTitle = {
                 victoryDismissed = true
