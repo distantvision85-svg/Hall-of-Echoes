@@ -32,6 +32,7 @@ data class ArtManifestSpec(
     val door: ArtAssetEntrySpec = ArtAssetEntrySpec(),
     val monsters: Map<String, ArtAssetEntrySpec> = emptyMap(),
     val items: Map<String, ArtAssetEntrySpec> = emptyMap(),
+    val props: Map<String, ArtAssetEntrySpec> = emptyMap(),
     val portraits: Map<String, ArtAssetEntrySpec> = emptyMap(),
     val ui: Map<String, ArtAssetEntrySpec> = emptyMap()
 )
@@ -53,6 +54,7 @@ class ArtAssetBank(
     val doorBitmap: ImageBitmap? = null,
     val monsters: Map<String, SpriteAsset> = emptyMap(),
     val items: Map<String, SpriteAsset> = emptyMap(),
+    val props: Map<String, SpriteAsset> = emptyMap(),
     val portraits: Map<String, ImageBitmap> = emptyMap(),
     val uiSprites: Map<String, ImageBitmap> = emptyMap()
 ) {
@@ -60,6 +62,14 @@ class ArtAssetBank(
 
     fun biomeFloor(style: BiomeStyle): ImageBitmap? =
         uiSprites["floor_${style.name.lowercase()}"] ?: uiSprites["floor_flagstone"]
+
+    fun biomeCeiling(style: BiomeStyle): ImageBitmap? =
+        uiSprites["ceiling_${style.name.lowercase()}"] ?: biomeFloor(style)
+
+    fun biomeDoor(style: BiomeStyle): ImageBitmap? =
+        uiSprites["door_${style.name.lowercase()}"] ?: doorBitmap
+
+    fun propSprite(key: String): SpriteAsset? = props[key.lowercase()]
 
     fun uiSprite(key: String): ImageBitmap? = uiSprites[key.lowercase()]
 
@@ -170,6 +180,23 @@ class ArtAssetBank(
                 }
             }
 
+            val props = buildMap {
+                for ((key, entry) in spec.props) {
+                    val bmp = decodeAssetBitmap(context, entry.path) ?: continue
+                    val em = decodeAssetBitmap(context, entry.emissivePath)
+                    put(
+                        key.lowercase(),
+                        SpriteAsset(
+                            bitmap = bmp,
+                            emissive = em,
+                            anchorX = entry.anchorX,
+                            anchorY = entry.anchorY,
+                            scaleRatio = entry.scaleRatio
+                        )
+                    )
+                }
+            }
+
             val portraits = buildMap {
                 for ((name, entry) in spec.portraits) {
                     val bmp = decodeAssetBitmap(context, entry.path) ?: continue
@@ -191,6 +218,7 @@ class ArtAssetBank(
                 doorBitmap = door,
                 monsters = monsters,
                 items = items,
+                props = props,
                 portraits = portraits,
                 uiSprites = uiSprites
             )

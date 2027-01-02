@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.4.0",
+  "schemaVersion": "1.5.0",
   "title": {
     "path": "art/title/title_archway_bg.webp",
     "emissivePath": "art/title/title_archway_emissive.webp",
@@ -442,6 +442,125 @@
       "width": 512,
       "height": 512,
       "bytes": 34346
+    },
+    "ceiling_crypt": {
+      "path": "art/biomes/ceiling_crypt.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 41536
+    },
+    "ceiling_aqueduct": {
+      "path": "art/biomes/ceiling_aqueduct.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 42620
+    },
+    "ceiling_clockwork": {
+      "path": "art/biomes/ceiling_clockwork.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 44444
+    },
+    "ceiling_sanctum": {
+      "path": "art/biomes/ceiling_sanctum.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 48666
+    },
+    "ceiling_ashlar": {
+      "path": "art/biomes/ceiling_ashlar.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 45296
+    },
+    "door_crypt": {
+      "path": "art/biomes/door_crypt.webp",
+      "width": 384,
+      "height": 384,
+      "bytes": 29260
+    },
+    "door_aqueduct": {
+      "path": "art/biomes/door_aqueduct.webp",
+      "width": 384,
+      "height": 384,
+      "bytes": 26578
+    },
+    "door_clockwork": {
+      "path": "art/biomes/door_clockwork.webp",
+      "width": 384,
+      "height": 384,
+      "bytes": 37714
+    },
+    "door_sanctum": {
+      "path": "art/biomes/door_sanctum.webp",
+      "width": 384,
+      "height": 384,
+      "bytes": 40406
+    }
+  },
+  "props": {
+    "mirror": {
+      "path": "art/props/prop_mirror.webp",
+      "emissivePath": "art/props/prop_mirror_emissive.webp",
+      "width": 310,
+      "height": 368,
+      "bytes": 27760
+    },
+    "altar": {
+      "path": "art/props/prop_altar.webp",
+      "emissivePath": "art/props/prop_altar_emissive.webp",
+      "width": 323,
+      "height": 368,
+      "bytes": 19240
+    },
+    "fountain": {
+      "path": "art/props/prop_fountain.webp",
+      "emissivePath": "art/props/prop_fountain_emissive.webp",
+      "width": 368,
+      "height": 365,
+      "bytes": 31236
+    },
+    "teleporter": {
+      "path": "art/props/prop_teleporter.webp",
+      "emissivePath": "art/props/prop_teleporter_emissive.webp",
+      "width": 356,
+      "height": 368,
+      "bytes": 31404
+    },
+    "pitfall": {
+      "path": "art/props/prop_pitfall.webp",
+      "emissivePath": null,
+      "width": 368,
+      "height": 248,
+      "bytes": 21054
+    },
+    "pressure_plate": {
+      "path": "art/props/prop_pressure_plate.webp",
+      "emissivePath": "art/props/prop_pressure_plate_emissive.webp",
+      "width": 368,
+      "height": 220,
+      "bytes": 19194
+    },
+    "stairs_down": {
+      "path": "art/props/prop_stairs_down.webp",
+      "emissivePath": null,
+      "width": 323,
+      "height": 368,
+      "bytes": 26222
+    },
+    "lore_plaque": {
+      "path": "art/props/prop_lore_plaque.webp",
+      "emissivePath": "art/props/prop_lore_plaque_emissive.webp",
+      "width": 368,
+      "height": 291,
+      "bytes": 23252
+    },
+    "stairs_up": {
+      "path": "art/props/prop_stairs_up.webp",
+      "emissivePath": null,
+      "width": 323,
+      "height": 368,
+      "bytes": 27468
     }
   }
 }
