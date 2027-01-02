@@ -63,7 +63,6 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
     val bp = LocalUiBlueprint.current
     val art = LocalArtBank.current
     val tokens = bp.tokens
-    val touchH = bp.layout.minTouchTargetDp.dp
 
     val state by viewModel.state.collectAsState()
     val isMuted by viewModel.isMuted.collectAsState()
@@ -390,18 +389,61 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 }
             }
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+                .displayCutoutPadding()
+                .padding(4.dp)
         ) {
+            val isTall = maxHeight >= 760.dp
+            val topBarH = if (isTall) 48.dp else 44.dp
+            val bannerH = if (isTall) 32.dp else 30.dp
+            val quickCastH = if (isTall) 30.dp else 28.dp
+            val weaponTileH = if (isTall) 46.dp else 42.dp
+            val utilityTileH = if (isTall) 42.dp else 38.dp
+            val runeTileH = if (isTall) 40.dp else 36.dp
+            val dpadTileH = if (isTall) 42.dp else 38.dp
+            val frameShape = RoundedCornerShape(10.dp)
+
+            // Unified Gothic double-beveled outer frame around the entire game screen
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(frameShape)
+                    .background(tokens.cobbleMortar.copy(alpha = 0.55f))
+                    .border(2.dp, tokens.bronzeTrim, frameShape)
+                    .padding(2.dp)
+                    .border(1.dp, tokens.accentPrimary.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+            ) {
+                // Subtle corner rivets on the outer bronze bezel
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val r = 2.6.dp.toPx()
+                    val inset = 6.dp.toPx()
+                    val rivets = listOf(
+                        Offset(inset, inset),
+                        Offset(size.width - inset, inset),
+                        Offset(inset, size.height - inset),
+                        Offset(size.width - inset, size.height - inset)
+                    )
+                    rivets.forEach { pos ->
+                        drawCircle(tokens.shellBg, radius = r + 1f, center = pos)
+                        drawCircle(tokens.bronzeTrim, radius = r, center = pos)
+                        drawCircle(tokens.accentPrimary.copy(alpha = 0.65f), radius = r * 0.45f, center = Offset(pos.x - 0.6f, pos.y - 0.6f))
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 5.dp, vertical = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
             // 1. TOP GOTHIC BAR: Brass Settings Gear | Color-Gem Gothic Character Frames | 2x2 Gem Formation Widget
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .height(topBarH),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Top-left Brass Settings Gear Cobblestone Button
@@ -409,7 +451,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                     cobble = cobbleBmp,
                     borderColor = if (showSettings) tokens.accentPrimary else tokens.bronzeTrim,
                     modifier = Modifier
-                        .width(48.dp)
+                        .width(42.dp)
                         .fillMaxHeight(),
                     onClick = { showSettings = true }
                 ) {
@@ -419,11 +461,11 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                             bitmap = gearBmp,
                             contentDescription = "Settings",
                             modifier = Modifier
-                                .size(30.dp)
+                                .size(24.dp)
                                 .graphicsLayer { rotationZ = gearAngle * 0.15f }
                         )
                     } else {
-                        Text("⚙", color = tokens.accentPrimary, fontSize = 18.sp)
+                        Text("⚙", color = tokens.accentPrimary, fontSize = 16.sp)
                     }
                 }
 
@@ -455,7 +497,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                     cobble = cobbleBmp,
                     borderColor = if (showFormationDrawer) tokens.accentPrimary else tokens.bronzeTrim,
                     modifier = Modifier
-                        .width(54.dp)
+                        .width(48.dp)
                         .fillMaxHeight(),
                     onClick = { showFormationDrawer = !showFormationDrawer }
                 ) {
@@ -483,7 +525,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                                     val gemBmp = if (hasChamp) art.championGem(slotIdx) else null
                                     Box(
                                         contentAlignment = Alignment.Center,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(14.dp)
                                     ) {
                                         if (gemBmp != null) {
                                             Image(
@@ -551,75 +593,45 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .heightIn(min = 210.dp)
+                    .heightIn(min = 180.dp)
             )
 
-            // 3. Single Prioritized Contextual Banner (only shown when facing interactive feature or loot)
-            when {
-                mirrorAhead != null -> Button(
-                    onClick = { pendingMirror = mirrorAhead },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(touchH)
-                ) {
-                    Text(
-                        "Awaken Echo: ${mirrorAhead.champion.name} (${mirrorAhead.champion.title})",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                fountainAhead -> FilledTonalButton(
-                    onClick = { viewModel.interact() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(touchH)
-                ) { Text("Drink from Crystal Fountain", maxLines = 1) }
-                altarAhead -> FilledTonalButton(
-                    onClick = { viewModel.interact() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(touchH)
-                ) {
-                    val hasFallen = state.champions.any { !it.isAlive }
-                    Text(
-                        if (hasFallen) "Altar of Vi: Revive Fallen" else "Pray at Altar of Vi",
-                        maxLines = 1
-                    )
-                }
-                inscriptionAhead != null -> FilledTonalButton(
-                    onClick = { viewModel.interact() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(touchH)
-                ) { Text("Read Carved Stone Plaque", maxLines = 1) }
+            // 3. Single Prioritized Contextual Banner (sleek Gothic stone strip — never steals viewport height)
+            val contextAction: Pair<String, () -> Unit>? = when {
+                mirrorAhead != null -> "Awaken Echo: ${mirrorAhead.champion.name} (${mirrorAhead.champion.title})" to { pendingMirror = mirrorAhead }
+                fountainAhead -> "Drink from Crystal Fountain" to { viewModel.interact() }
+                altarAhead -> (if (state.champions.any { !it.isAlive }) "Altar of Vi: Revive Fallen" else "Pray at Altar of Vi") to { viewModel.interact() }
+                inscriptionAhead != null -> "Read Carved Stone Plaque" to { viewModel.interact() }
                 feetLoot.isNotEmpty() -> {
                     val firstLoot = feetLoot.first().item
                     val extra = if (feetLoot.size > 1) " (+${feetLoot.size - 1})" else ""
-                    FilledTonalButton(
-                        onClick = { viewModel.pickupFloorItem() },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(touchH)
-                    ) { Text("Take: ${firstLoot.name}$extra", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    "Take: ${firstLoot.name}$extra" to { viewModel.pickupFloorItem() }
                 }
-                state.currentLevelIndex == 0 && state.champions.size < GameEngine.MAX_PARTY_SIZE -> FilledTonalButton(
-                    onClick = { showHallOfChampions = true },
+                state.currentLevelIndex == 0 && state.champions.size < GameEngine.MAX_PARTY_SIZE ->
+                    "Hall of Champions (24) — Recruit Party (${state.champions.size}/4)" to { showHallOfChampions = true }
+                state.hasWon -> "VICTORY — Crown of Echoes Claimed! (Tap for Summary)" to { victoryDismissed = false }
+                else -> null
+            }
+            if (contextAction != null) {
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(touchH)
-                ) { Text("Hall of Champions (24) — Recruit Party (${state.champions.size}/4)", maxLines = 1) }
-                state.hasWon -> Card(
-                    onClick = { victoryDismissed = false },
-                    colors = CardDefaults.cardColors(containerColor = tokens.elevatedSurfaceBg),
-                    border = BorderStroke(1.dp, tokens.accentPrimary),
-                    modifier = Modifier.fillMaxWidth()
+                        .height(bannerH)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(tokens.elevatedSurfaceBg)
+                        .border(1.dp, tokens.accentPrimary.copy(alpha = 0.75f), RoundedCornerShape(6.dp))
+                        .clickable(onClick = contextAction.second)
+                        .padding(horizontal = 10.dp)
                 ) {
                     Text(
-                        "VICTORY — Crown of Echoes Claimed! (Tap for Summary)",
+                        text = contextAction.first,
                         color = tokens.accentPrimary,
+                        fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(8.dp)
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -631,7 +643,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                     .clip(RoundedCornerShape(4.dp))
                     .background(tokens.surfaceBg)
                     .border(1.dp, tokens.borderColor.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -657,35 +669,42 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                 }
             }
 
-            // 4b. Quick-Cast Spell Bar (one-tap customizable pinned rune spells)
+            // 4b. Sleek Gothic Quick-Cast Spell Strip
             val activeCaster = state.champions.getOrNull(activeIdx)
             val quickSlots = remember(state.quickCastSpells) { GameEngine.resolvedQuickCastSlots(state) }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 quickSlots.forEach { slot ->
                     val effectiveCost = if (state.cheats.infiniteMana) 0 else slot.manaCost
                     val hasFlask = !slot.requiresEmptyFlask || (activeCaster?.hasEmptyFlask() == true)
                     val canCast = activeCaster != null && activeCaster.isAlive &&
                         activeCaster.mana >= effectiveCost && hasFlask
-                    OutlinedButton(
-                        onClick = { viewModel.queueAndCastSpell(slot.powerRune, slot.sequence) },
-                        enabled = canCast,
-                        border = BorderStroke(
-                            1.dp,
-                            if (canCast) tokens.accentSecondary else tokens.borderColor
-                        ),
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                    val pillShape = RoundedCornerShape(5.dp)
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .weight(1f)
-                            .height(touchH)
+                            .height(quickCastH)
+                            .clip(pillShape)
+                            .background(tokens.surfaceBg)
+                            .border(
+                                1.dp,
+                                if (canCast) tokens.accentSecondary.copy(alpha = 0.85f) else tokens.borderColor.copy(alpha = 0.5f),
+                                pillShape
+                            )
+                            .alpha(if (canCast) 1f else 0.5f)
+                            .clickable(enabled = canCast) {
+                                viewModel.queueAndCastSpell(slot.powerRune, slot.sequence)
+                            }
+                            .padding(horizontal = 4.dp)
                     ) {
                         Text(
                             text = "${slot.label} (${effectiveCost} MP)",
                             color = if (canCast) tokens.accentSecondary else tokens.textMuted,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -699,9 +718,9 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(9.dp))
                     .background(tokens.cobbleMortar)
-                    .border(1.dp, tokens.borderColor.copy(alpha = 0.6f), RoundedCornerShape(9.dp))
-                    .padding(6.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                    .border(1.dp, tokens.bronzeTrim.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
+                    .padding(4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 // Row A: 3 Animated Weapon Attack Cobblestone Tiles (dynamically matches active champion's held weapon!)
                 val weaponBmp = art.weaponIconFor(activeChamp?.rightHand)
@@ -724,7 +743,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                                 enabled = enabled,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(58.dp),
+                                    .height(weaponTileH),
                                 onClick = { viewModel.performCombatAction(activeIdx, action) }
                             ) {
                                 Column(
@@ -739,7 +758,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                                             bitmap = weaponBmp,
                                             contentDescription = action.label,
                                             modifier = Modifier
-                                                .size(32.dp)
+                                                .size(22.dp)
                                                 .graphicsLayer {
                                                     rotationZ = tilt
                                                     translationY = idleFloat * 0.6f
@@ -790,7 +809,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                         floatOffset = idleFloat * 0.5f,
                         modifier = Modifier
                             .weight(1f)
-                            .height(52.dp),
+                            .height(utilityTileH),
                         onClick = { inspectedChampIndex = activeIdx }
                     )
                     GothicAssetCobbleTile(
@@ -803,7 +822,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                         floatOffset = 0f,
                         modifier = Modifier
                             .weight(1f)
-                            .height(52.dp),
+                            .height(utilityTileH),
                         onClick = { viewModel.castSpell() }
                     )
                     GothicAssetCobbleTile(
@@ -816,7 +835,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                         floatOffset = -idleFloat * 0.5f,
                         modifier = Modifier
                             .weight(1f)
-                            .height(52.dp),
+                            .height(utilityTileH),
                         onClick = {
                             if (state.queuedRunes.isNotEmpty()) viewModel.clearRunes() else showSpellbook = true
                         }
@@ -839,7 +858,7 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                                 runeStone = runeStoneBmp,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp),
+                                    .height(runeTileH),
                                 onClick = { viewModel.tapRune(rune) }
                             )
                         }
@@ -852,31 +871,33 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                         modifier = Modifier
-                            .width(214.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .width(186.dp)
+                            .clip(RoundedCornerShape(7.dp))
                             .background(tokens.surfaceBg.copy(alpha = 0.7f))
-                            .border(1.dp, tokens.borderColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                            .padding(4.dp)
+                            .border(1.dp, tokens.bronzeTrim.copy(alpha = 0.5f), RoundedCornerShape(7.dp))
+                            .padding(3.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            CobbleArrowTile("TURN_L", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(48.dp)) { viewModel.turnLeft() }
-                            CobbleArrowTile("UP", cobbleBmp, tokens.accentPrimary, Modifier.weight(1f).height(48.dp)) { viewModel.moveForward() }
-                            CobbleArrowTile("TURN_R", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(48.dp)) { viewModel.turnRight() }
+                            CobbleArrowTile("TURN_L", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(dpadTileH)) { viewModel.turnLeft() }
+                            CobbleArrowTile("UP", cobbleBmp, tokens.accentPrimary, Modifier.weight(1f).height(dpadTileH)) { viewModel.moveForward() }
+                            CobbleArrowTile("TURN_R", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(dpadTileH)) { viewModel.turnRight() }
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            CobbleArrowTile("LEFT", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(48.dp)) { viewModel.strafeLeft() }
-                            CobbleArrowTile("DOWN", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(48.dp)) { viewModel.moveBackward() }
-                            CobbleArrowTile("RIGHT", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(48.dp)) { viewModel.strafeRight() }
+                            CobbleArrowTile("LEFT", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(dpadTileH)) { viewModel.strafeLeft() }
+                            CobbleArrowTile("DOWN", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(dpadTileH)) { viewModel.moveBackward() }
+                            CobbleArrowTile("RIGHT", cobbleBmp, tokens.textPrimary, Modifier.weight(1f).height(dpadTileH)) { viewModel.strafeRight() }
                         }
                     }
+                }
+            }
                 }
             }
         }
@@ -902,9 +923,10 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
             exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(220)),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
+                .displayCutoutPadding()
                 .fillMaxHeight()
                 .width(308.dp)
-                .padding(top = 64.dp, bottom = 12.dp, end = 6.dp)
+                .padding(top = 56.dp, bottom = 10.dp, end = 8.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
@@ -1103,7 +1125,7 @@ private fun GothicMiniChampionFrame(
                     }
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(24.dp)
                             .clip(RoundedCornerShape(3.dp))
                             .border(
                                 width = if (statusBadgeText != null) 1.5.dp else 1.dp,
@@ -1206,7 +1228,7 @@ private fun GothicAssetCobbleTile(
                     bitmap = icon,
                     contentDescription = label,
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(20.dp)
                         .graphicsLayer {
                             scaleX = scaleAnim
                             scaleY = scaleAnim
