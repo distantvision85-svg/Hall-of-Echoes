@@ -29,6 +29,10 @@ import com.hallofechoes.game.engine.ItemCategory
 import com.hallofechoes.game.engine.RunRecords
 import com.hallofechoes.game.engine.SkillClass
 
+/**
+ * Post-sanctum victory scroll summarizing expedition statistics and offering New Game+ or
+ * descent into the endless Echoing Abyss.
+ */
 @Composable
 fun VictoryDialog(
     state: GameState,

@@ -27,6 +27,10 @@ import androidx.compose.ui.window.DialogProperties
 import com.hallofechoes.game.engine.GameEngine
 import com.hallofechoes.game.engine.GameState
 
+/**
+ * Ancient scroll bestiary cataloging encountered dungeon foes, kill counts, combat traits,
+ * and lore entries.
+ */
 @Composable
 fun BestiaryDialog(
     state: GameState,

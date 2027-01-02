@@ -31,6 +31,13 @@ private enum class MenuTab(val label: String) {
     SETTINGS("SETTINGS")
 }
 
+/**
+ * Unified 3-tab Ancient Scroll modal (`EXPEDITION`, `SAVES`, `SETTINGS`).
+ *
+ * Consolidates live expedition telemetry, quick-save/quick-heal/camp utilities, 3-slot save
+ * management, persisted audio/control/display toggles, GitHub Releases update controls, and
+ * the 5-tap Arcane Cheat Seal into a single cohesive menu.
+ */
 @Composable
 fun SettingsDialog(
     isMuted: Boolean,

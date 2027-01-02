@@ -22,6 +22,10 @@ import androidx.compose.ui.window.DialogProperties
 import com.hallofechoes.game.engine.GameEngine
 import com.hallofechoes.game.engine.RunRecords
 
+/**
+ * Expedition Feats scroll displaying unlocked and remaining offline achievement milestones
+ * persisted in `RunRecords`.
+ */
 @Composable
 fun FeatsDialog(
     runRecords: RunRecords,

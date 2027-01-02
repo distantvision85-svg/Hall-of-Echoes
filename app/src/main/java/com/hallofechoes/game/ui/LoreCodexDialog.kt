@@ -21,6 +21,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.hallofechoes.game.engine.GameEngine
 import com.hallofechoes.game.engine.GameState
 
+/**
+ * Echoes Codex scroll collecting discovered dungeon lore plaques across all five floors.
+ */
 @Composable
 fun LoreCodexDialog(
     state: GameState,

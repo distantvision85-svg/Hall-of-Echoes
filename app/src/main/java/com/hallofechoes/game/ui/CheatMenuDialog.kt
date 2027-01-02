@@ -12,6 +12,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hallofechoes.game.engine.CheatConfig
 
+/**
+ * Hidden "Forbidden Echoes" cheat and testing scroll unlocked via 5 taps on the Settings
+ * version seal; toggles god mode, infinite resources, reveal secrets, and party restoration.
+ */
 @Composable
 fun CheatMenuDialog(
     cheats: CheatConfig,

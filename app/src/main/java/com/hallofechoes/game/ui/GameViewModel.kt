@@ -21,6 +21,17 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.io.File
 
+/**
+ * Central state holder connecting the pure immutable [GameEngine] to Jetpack Compose UI,
+ * procedural [SoundEngine], local `filesDir` save slots, `SharedPreferences` settings, and
+ * [AppUpdater].
+ *
+ * Simulation invariants:
+ * - Drives a 6 Hz (~166 ms) tick coroutine while unpaused.
+ * - Writes save slots and run records atomically (`.tmp` + rename) on `Dispatchers.IO`.
+ * - Auto-saves to Slot 1 on floor transitions when `autoSaveEnabled` is active.
+ * - Performs a quiet startup GitHub Releases check when `autoCheckUpdates` is enabled.
+ */
 class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val json = Json { ignoreUnknownKeys = true }
     private val appContext = application

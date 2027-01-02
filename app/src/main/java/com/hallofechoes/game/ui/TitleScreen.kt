@@ -27,6 +27,11 @@ import com.hallofechoes.game.update.UpdateStatus
 import com.hallofechoes.game.engine.GameEngine
 import com.hallofechoes.game.engine.RunRecords
 
+/**
+ * Entry screen displaying animated torchlit archway artwork, Hall of Records summary,
+ * difficulty selector (Standard, Veteran, Ironman), save-slot loader, quick guide, and a
+ * tappable update banner when [AppUpdater] detects a newer GitHub Release.
+ */
 @Composable
 fun TitleScreen(
     saveSlots: List<SaveSlotSummary>,
