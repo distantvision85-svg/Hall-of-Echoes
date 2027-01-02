@@ -26,6 +26,7 @@ fun ChampionInventoryDialog(
     onThrow: (Int) -> Unit,
     onDrop: (Int) -> Unit,
     onTransfer: (backpackIndex: Int, targetChampIndex: Int) -> Unit = { _, _ -> },
+    onForgeUpgrade: (EquipmentSlot) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val tokens = LocalUiBlueprint.current.tokens
@@ -141,8 +142,15 @@ fun ChampionInventoryDialog(
                             Text("${slot.name}: ${equipped?.name ?: "Empty"}", color = tokens.textPrimary, fontSize = 12.sp)
                         }
                         if (equipped != null) {
-                            TextButton(onClick = { onUnequip(slot) }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                                Text("Stow", color = tokens.accentSecondary, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                if (GameEngine.canForgeUpgrade(champion, slot)) {
+                                    TextButton(onClick = { onForgeUpgrade(slot) }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                                        Text("Forge +${equipped.upgradeLevel + 1}", color = tokens.accentPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                TextButton(onClick = { onUnequip(slot) }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                                    Text("Stow", color = tokens.accentSecondary, fontSize = 11.sp)
+                                }
                             }
                         }
                     }

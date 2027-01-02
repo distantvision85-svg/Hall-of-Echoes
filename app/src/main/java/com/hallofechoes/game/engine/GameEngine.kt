@@ -350,7 +350,9 @@ object GameEngine {
         FeatDefinition("wardens_bane", "Warden's Bane", "Defeat The Echo Warden and claim victory."),
         FeatDefinition("echoes_eternal", "Echoes Eternal", "Complete a New Game+ expedition."),
         FeatDefinition("iron_party", "Iron Party", "Achieve victory with every champion still standing."),
-        FeatDefinition("speed_delver", "Speed Delver", "Claim victory in under 600 dungeon ticks.")
+        FeatDefinition("speed_delver", "Speed Delver", "Claim victory in under 600 dungeon ticks."),
+        FeatDefinition("abyss_delver", "Abyss Delver", "Descend to Floor 10 of the Echoing Abyss."),
+        FeatDefinition("abyss_conqueror", "Abyss Conqueror", "Descend to Floor 20 of the Echoing Abyss.")
     )
 
     private fun shortSpellLabel(spellName: String): String = when (spellName) {
@@ -421,9 +423,17 @@ object GameEngine {
         if (state.hasWon && state.champions.isNotEmpty() && state.champions.all { it.isAlive }) earnedIds.add("iron_party")
         if ((state.hasWon && state.tick < 600L) || (records.bestClearTick != null && records.bestClearTick < 600L)) earnedIds.add("speed_delver")
 
+        val currentFloor = state.currentLevelIndex + 1
+        val deepestAbyss = if (currentFloor >= 6) maxOf(records.deepestAbyssFloor, currentFloor) else records.deepestAbyssFloor
+        if (deepestAbyss >= 10) earnedIds.add("abyss_delver")
+        if (deepestAbyss >= 20) earnedIds.add("abyss_conqueror")
+
         val newlyUnlocked = expeditionFeatCatalog.filter { it.id in earnedIds && it.id !in records.unlockedFeats }
-        if (newlyUnlocked.isEmpty()) return records to emptyList()
-        val updated = records.copy(unlockedFeats = records.unlockedFeats + newlyUnlocked.map { it.id })
+        if (newlyUnlocked.isEmpty() && deepestAbyss == records.deepestAbyssFloor) return records to emptyList()
+        val updated = records.copy(
+            unlockedFeats = records.unlockedFeats + newlyUnlocked.map { it.id },
+            deepestAbyssFloor = deepestAbyss
+        )
         return updated to newlyUnlocked
     }
 
@@ -1893,12 +1903,14 @@ object GameEngine {
         } else {
             records.highestDifficultyCleared
         }
+        val currentFloor = state.currentLevelIndex + 1
         val updated = records.copy(
             totalVictories = records.totalVictories + 1,
             highestNgPlusCycle = maxOf(records.highestNgPlusCycle, state.newGamePlusCycle),
             bestClearTick = nextBest,
             totalMonstersSlain = records.totalMonstersSlain + state.monstersSlain,
-            highestDifficultyCleared = bestDiff
+            highestDifficultyCleared = bestDiff,
+            deepestAbyssFloor = if (currentFloor >= 6) maxOf(records.deepestAbyssFloor, currentFloor) else records.deepestAbyssFloor
         )
         return evaluateFeats(updated, state).first
     }
@@ -2069,6 +2081,7 @@ object GameEngine {
         }
         grid[h - 2][w - 2] = DungeonTile(w - 2, h - 2, TileType.STAIRS_DOWN)
         // Carve 2 side alcoves off the main corridor
+        var relicSpot: Pair<Int, Int>? = null
         for (k in 0 until 2) {
             val anchor = path[rng.nextInt(1, (path.size - 1).coerceAtLeast(2))]
             for ((dx, dy) in listOf(0 to -1, 0 to 1, -1 to 0, 1 to 0)) {
@@ -2076,6 +2089,7 @@ object GameEngine {
                 val ny = anchor.second + dy
                 if (nx in 1 until (w - 1) && ny in 1 until (h - 1) && grid[ny][nx].type == TileType.WALL) {
                     grid[ny][nx] = DungeonTile(nx, ny, if (k == 0) TileType.FOUNTAIN else TileType.FLOOR)
+                    if (k == 1) relicSpot = nx to ny
                     break
                 }
             }
@@ -2097,14 +2111,103 @@ object GameEngine {
                 attackDamage = atk,
                 baseMoveInterval = (8 - (safeDepth / 3)).coerceAtLeast(4)
             )
+        }.toMutableList()
+
+        val floorItems = mutableListOf<FloorItem>()
+        if (safeDepth % 5 == 0) {
+            val bossSpot = path.getOrNull((path.size - 2).coerceAtLeast(1)) ?: (w - 3 to h - 2)
+            val bossHp = 120 + safeDepth * 22
+            val bossAtk = 18 + safeDepth * 4
+            monsters.add(
+                Monster(
+                    id = "abyss_${safeDepth}_warden",
+                    kind = "warden",
+                    name = "Abyss Warden (Depth $safeDepth)",
+                    x = bossSpot.first,
+                    y = bossSpot.second,
+                    hp = bossHp,
+                    maxHp = bossHp,
+                    attackDamage = bossAtk,
+                    baseMoveInterval = 4
+                )
+            )
+            val tier = (safeDepth / 5).coerceIn(1, 3)
+            val dropPos = relicSpot ?: bossSpot
+            val relic = if (tier % 2 == 1) {
+                Item(
+                    id = "abyss_runeblade_$safeDepth",
+                    name = "Abyssal Runeblade +$tier",
+                    category = ItemCategory.WEAPON,
+                    weightKg = 2.6f,
+                    attackPower = 18 + tier * 3,
+                    preferredSlot = EquipmentSlot.RIGHT_HAND,
+                    upgradeLevel = tier
+                )
+            } else {
+                Item(
+                    id = "abyss_aegis_$safeDepth",
+                    name = "Abyssal Plate +$tier",
+                    category = ItemCategory.ARMOR,
+                    weightKg = 5.5f,
+                    defensePower = 10 + tier * 2,
+                    preferredSlot = EquipmentSlot.TORSO,
+                    upgradeLevel = tier
+                )
+            }
+            floorItems.add(FloorItem(item = relic, x = dropPos.first, y = dropPos.second))
         }
+
         return DungeonLevel(
             levelIndex = 4 + safeDepth,
             name = "Echoing Abyss — Depth $safeDepth",
             width = w,
             height = h,
             tiles = grid.flatMap { it.toList() },
-            monsters = monsters
+            monsters = monsters,
+            floorItems = floorItems
+        )
+    }
+
+    fun canForgeUpgrade(champion: Champion, slot: EquipmentSlot): Boolean {
+        val equipped = champion.equippedItem(slot) ?: return false
+        if (equipped.category != ItemCategory.WEAPON && equipped.category != ItemCategory.ARMOR) return false
+        if (equipped.upgradeLevel >= 3) return false
+        return champion.backpack.any { it.category == ItemCategory.WEAPON || it.category == ItemCategory.ARMOR }
+    }
+
+    fun forgeUpgradeEquipped(state: GameState, champIndex: Int, slot: EquipmentSlot): GameState {
+        val champ = state.champions.getOrNull(champIndex) ?: return state
+        val equipped = champ.equippedItem(slot) ?: return state
+        if (equipped.category != ItemCategory.WEAPON && equipped.category != ItemCategory.ARMOR) {
+            return appendLog(state, "Only weapons and armor can be forged.")
+        }
+        if (equipped.upgradeLevel >= 3) {
+            return appendLog(state, "${equipped.name} is already at maximum forge rank (+3).")
+        }
+        val matIdx = champ.backpack.indexOfFirst { it.category == ItemCategory.WEAPON || it.category == ItemCategory.ARMOR }
+        if (matIdx < 0) {
+            return appendLog(state, "${champ.name} needs a spare weapon or armor piece in the backpack to forge.")
+        }
+        val material = champ.backpack[matIdx]
+        val nextRank = equipped.upgradeLevel + 1
+        val baseName = equipped.name.replace(Regex("""\s+\+\d+$"""), "")
+        val upgraded = equipped.copy(
+            name = "$baseName +$nextRank",
+            attackPower = if (equipped.category == ItemCategory.WEAPON) equipped.attackPower + 2 else equipped.attackPower,
+            defensePower = if (equipped.category == ItemCategory.ARMOR) equipped.defensePower + 2 else equipped.defensePower,
+            upgradeLevel = nextRank
+        )
+        val nextBackpack = champ.backpack.toMutableList().apply { removeAt(matIdx) }
+        val nextEquipped = champ.equipped.toMutableMap().apply { put(slot, upgraded) }
+        val nextChamps = state.champions.toMutableList()
+        nextChamps[champIndex] = champ.copy(equipped = nextEquipped, backpack = nextBackpack)
+        return appendLog(
+            state.copy(
+                champions = nextChamps,
+                lastSoundEvent = SoundEvent.SPELL,
+                soundSeq = state.soundSeq + 1
+            ),
+            "${champ.name} forged ${upgraded.name} by fusing ${material.name}!"
         )
     }
 }

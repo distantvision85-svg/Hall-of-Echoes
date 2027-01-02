@@ -1,0 +1,31 @@
+# Google Play Store Launch Kit — Hall of Echoes
+
+## App Metadata
+- **App Name:** Hall of Echoes
+- **Package ID:** `com.hallofechoes.game`
+- **Category:** Games → Role Playing
+- **Price / Monetization:** Free · No Ads · No In-App Purchases · 100% Offline
+- **Target / Min SDK:** `targetSdk = 35`, `minSdk = 26`
+
+## Short Description (78 / 80 chars)
+100% offline first-person grid dungeon crawler with rune magic & endless Abyss.
+
+## Full Description
+Descend into the **Hall of Echoes**, a classic real-time, first-person grid dungeon crawler built for modern Android phones and tablets—playable 100% offline with zero ads, zero tracking, and zero accounts.
+
+**Key Features**
+- **24-Champion Hall of Champions:** Recruit or reincarnate a 4-hero party with deep Fighter, Ninja, Priest, and Wizard skill progression.
+- **Tactile Rune Magic & Quick-Cast Bar:** Weave Power, Element, Form, and Class runes into 17 spells and pin your top 3 to the quick-cast bar.
+- **5 Hand-Crafted Biomes + Endless Echoing Abyss:** Battle through five distinct dungeon floors, defeat the multi-phase Echo Warden, and descend infinitely into procedurally generated Abyss depths with scaled Abyss Warden mini-bosses and relic drops every 5 floors.
+- **Dungeon Forge & Gear Synergies:** Fuse spare weapons and armor into +1/+2/+3 forged relics and unlock biome gear set bonuses.
+- **Classic & Modern Controls:** Full touch HUD, toggleable 5×5 corner radar minimap, optional viewport swipe-to-turn, and Bluetooth gamepad / hardware keyboard support.
+- **Replayability:** Standard, Veteran, and True Ironman (permadeath) difficulties, New Game+, Bestiary, Echoes Codex lore journal, and 10 offline Expedition Feats.
+
+## Pre-Upload Checklist (Play Console)
+1. Upload the signed `play` flavor `.aab` from the latest GitHub Release (`Hall-of-Echoes-v3.1.0-play.aab`).
+2. Host `docs/PRIVACY_POLICY.md` URL in Play Console → App Content → Privacy Policy.
+3. Data Safety Form: Declare **No data collected** and **No data shared**.
+4. Graphic Assets needed in Play Console:
+   - App icon: 512×512 PNG (existing adaptive icon artwork).
+   - Feature graphic: 1024×500 PNG.
+   - Phone screenshots: 4–8 captures (Title Screen, 3D Dungeon Viewport + Combat, Spellbook/Rune Caster, Automap/Bestiary, Echoing Abyss).

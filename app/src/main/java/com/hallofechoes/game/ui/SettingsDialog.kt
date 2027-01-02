@@ -18,24 +18,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.hallofechoes.game.engine.GameEngine
 
 @Composable
 fun SettingsDialog(
     isMuted: Boolean,
     isSleeping: Boolean,
     showCornerMinimap: Boolean = true,
+    swipeToTurnEnabled: Boolean = true,
     activeCheatCount: Int,
     codexDiscovered: Int = 0,
     codexTotal: Int = 0,
     bestiaryDiscovered: Int = 0,
     bestiaryTotal: Int = 5,
     featsUnlocked: Int = 0,
-    featsTotal: Int = 8,
+    featsTotal: Int = GameEngine.expeditionFeatCatalog.size,
     onOpenAutomap: () -> Unit,
     onOpenCodex: () -> Unit = {},
     onOpenBestiary: () -> Unit = {},
     onOpenFeats: () -> Unit = {},
     onToggleMinimap: () -> Unit = {},
+    onToggleSwipeToTurn: () -> Unit = {},
     sfxVolume: Float = 1.0f,
     ambienceVolume: Float = 0.75f,
     onSfxVolumeChange: (Float) -> Unit = {},
@@ -246,6 +249,18 @@ fun SettingsDialog(
                         onClick = onToggleMinimap
                     )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CobbleUtilityTile(
+                        title = if (swipeToTurnEnabled) "SWIPE TURN: ON" else "SWIPE TURN: OFF",
+                        subtitle = "Viewport drag turn · Gamepad ready",
+                        cobble = cobble,
+                        modifier = Modifier.weight(1f),
+                        onClick = onToggleSwipeToTurn
+                    )
+                }
 
                 // Semi-hidden Arcane Cheat Seal (tap 5x to reveal Forbidden Echoes button)
                 if (sealUnlocked) {
@@ -270,7 +285,7 @@ fun SettingsDialog(
                 } else {
                     val remaining = (5 - sealTapCount).coerceAtLeast(1)
                     val sealHint = if (sealTapCount == 0) {
-                        "Hall of Echoes v3.0.0 · Arcane Seal"
+                        "Hall of Echoes v3.1.0 · Arcane Seal"
                     } else {
                         "Arcane Seal stirs… ($remaining more)"
                     }
