@@ -31,18 +31,10 @@ fun SaveSlotsDialog(
     val tokens = bp.tokens
     val touchH = bp.layout.minTouchTargetDp.dp
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = tokens.modalCard,
-        title = {
-            Text(
-                "Expedition Menu & Saves",
-                color = tokens.accentPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
-            )
-        },
-        text = {
+    AncientScrollDialog(
+        title = "Expedition Menu & Saves",
+        onDismiss = onDismiss
+    ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 slots.forEach { slot ->
                     Card(
@@ -128,11 +120,5 @@ fun SaveSlotsDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = tokens.accentPrimary)
-            }
-        }
-    )
+    }
 }

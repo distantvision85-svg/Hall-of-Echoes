@@ -59,10 +59,7 @@ fun SettingsDialog(
     var sealUnlocked by remember { mutableStateOf(activeCheatCount > 0) }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = tokens.modalCard,
-            border = BorderStroke(2.dp, tokens.bronzeTrim),
+        AncientScrollSurface(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(

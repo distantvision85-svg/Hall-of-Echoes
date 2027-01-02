@@ -29,25 +29,11 @@ fun HallOfChampionsDialog(
     val partyNames = currentParty.map { it.name.lowercase() }.toSet()
     val partyFull = currentParty.size >= GameEngine.MAX_PARTY_SIZE
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = tokens.modalCard,
-        title = {
-            Column {
-                Text(
-                    text = "Hall of Champions (${ChampionRoster.ALL_CHAMPIONS.size})",
-                    color = tokens.accentPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
-                )
-                Text(
-                    text = "Party ${currentParty.size}/${GameEngine.MAX_PARTY_SIZE} • Resurrect keeps skills; Reincarnate resets skills for +10 HP, +8 STA, +4 stats.",
-                    color = tokens.textMuted,
-                    fontSize = 11.sp
-                )
-            }
-        },
-        text = {
+    AncientScrollDialog(
+        title = "Hall of Champions (${ChampionRoster.ALL_CHAMPIONS.size})",
+        subtitle = "Party ${currentParty.size}/${GameEngine.MAX_PARTY_SIZE} • Resurrect keeps skills; Reincarnate grants +10 HP, +8 STA, +4 stats",
+        onDismiss = onDismiss
+    ) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -146,11 +132,5 @@ fun HallOfChampionsDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = tokens.accentPrimary)
-            }
-        }
-    )
+    }
 }

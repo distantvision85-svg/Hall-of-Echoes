@@ -21,18 +21,22 @@ fun CheatMenuDialog(
 ) {
     val tokens = LocalUiBlueprint.current.tokens
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = tokens.modalCard,
-        title = {
-            Text(
-                text = "Arcane Cheat Menu (${cheats.activeCount} active)",
-                color = tokens.accentPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
+    AncientScrollDialog(
+        title = "Arcane Cheat Menu (${cheats.activeCount} active)",
+        onDismiss = onDismiss,
+        footerActions = {
+            WaxSealButton(
+                label = "Reset All",
+                primary = false,
+                onClick = { onUpdate { CheatConfig() } }
             )
-        },
-        text = {
+            WaxSealButton(
+                label = "Done",
+                primary = true,
+                onClick = onDismiss
+            )
+        }
+    ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -76,14 +80,7 @@ fun CheatMenuDialog(
                     Text("Full Party Heal & Restore")
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done", color = tokens.accentPrimary) }
-        },
-        dismissButton = {
-            TextButton(onClick = { onUpdate { CheatConfig() } }) { Text("Reset All", color = tokens.textMuted) }
-        }
-    )
+    }
 }
 
 @Composable

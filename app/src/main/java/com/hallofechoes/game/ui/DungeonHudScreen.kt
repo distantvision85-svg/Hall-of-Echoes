@@ -265,43 +265,41 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
 
     pendingMirror?.let { mirror ->
         val mChamp = mirror.champion
-        AlertDialog(
-            onDismissRequest = { pendingMirror = null },
-            containerColor = tokens.modalCard,
-            title = {
-                Text(
-                    "Echo Mirror: ${mChamp.name}",
-                    color = tokens.accentPrimary,
-                    fontWeight = FontWeight.Bold
+        AncientScrollDialog(
+            title = "Echo Mirror: ${mChamp.name}",
+            subtitle = "${mChamp.title} — HP ${mChamp.maxHp} • STA ${mChamp.maxStamina} • MP ${mChamp.maxMana}",
+            onDismiss = { pendingMirror = null },
+            warmParchment = true,
+            footerActions = {
+                WaxSealButton(
+                    label = "Reincarnate",
+                    primary = false,
+                    warmParchment = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        viewModel.recruitMirrorChampion(mirror.id, reincarnate = true)
+                        pendingMirror = null
+                    }
                 )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        "${mChamp.title} — HP ${mChamp.maxHp} • STA ${mChamp.maxStamina} • MP ${mChamp.maxMana}",
-                        color = tokens.textPrimary,
-                        fontSize = 13.sp
-                    )
-                    Text(
-                        "Resurrect keeps their starting skills. Reincarnate resets skills to 0 in exchange for +10 HP, +8 STA, and +4 to all attributes.",
-                        color = tokens.textMuted,
-                        fontSize = 12.sp
-                    )
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.recruitMirrorChampion(mirror.id, reincarnate = false)
-                    pendingMirror = null
-                }) { Text("Resurrect") }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = {
-                    viewModel.recruitMirrorChampion(mirror.id, reincarnate = true)
-                    pendingMirror = null
-                }) { Text("Reincarnate") }
+                WaxSealButton(
+                    label = "Resurrect",
+                    primary = true,
+                    warmParchment = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        viewModel.recruitMirrorChampion(mirror.id, reincarnate = false)
+                        pendingMirror = null
+                    }
+                )
             }
-        )
+        ) {
+            Text(
+                "Resurrect keeps their starting skills. Reincarnate resets skills to 0 in exchange for +10 HP, +8 STA, and +4 to all attributes.",
+                color = tokens.parchmentInk,
+                fontFamily = FontFamily.Serif,
+                fontSize = 12.sp
+            )
+        }
     }
 
     inspectedChampIndex?.let { idx ->
@@ -326,28 +324,37 @@ fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {})
 
     val partyFallen = state.champions.isNotEmpty() && state.champions.none { it.isAlive }
     if (partyFallen) {
-        AlertDialog(
-            onDismissRequest = {},
-            containerColor = tokens.modalCard,
-            title = {
-                Text("Your Party Has Fallen", color = tokens.danger, fontWeight = FontWeight.Bold)
-            },
-            text = {
-                Text(
-                    "Silence claims the Hall of Echoes. Load a saved slot or begin a fresh expedition.",
-                    color = tokens.textPrimary,
-                    fontSize = 13.sp
-                )
-            },
-            confirmButton = {
-                Button(onClick = { viewModel.startNewExpedition() }) { Text("New Expedition") }
-            },
-            dismissButton = {
+        AncientScrollDialog(
+            title = "Your Party Has Fallen",
+            subtitle = "The Labyrinth Claims Its Echo",
+            onDismiss = {},
+            warmParchment = true,
+            footerActions = {
                 if (saveSlots.any { it.exists }) {
-                    OutlinedButton(onClick = { showSaveSlots = true }) { Text("Load Save") }
+                    WaxSealButton(
+                        label = "Load Save",
+                        primary = false,
+                        warmParchment = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = { showSaveSlots = true }
+                    )
                 }
+                WaxSealButton(
+                    label = "New Expedition",
+                    primary = true,
+                    warmParchment = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = { viewModel.startNewExpedition() }
+                )
             }
-        )
+        ) {
+            Text(
+                "Silence claims the Hall of Echoes. Load a saved slot or begin a fresh expedition.",
+                color = tokens.parchmentInk,
+                fontFamily = FontFamily.Serif,
+                fontSize = 13.sp
+            )
+        }
     }
 
     val mirrorAhead = GameEngine.facingMirror(state)

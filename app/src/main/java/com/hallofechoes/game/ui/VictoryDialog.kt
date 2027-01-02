@@ -57,10 +57,7 @@ fun VictoryDialog(
         onDismissRequest = onContinueExploring,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            color = tokens.modalCard,
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(2.dp, tokens.accentPrimary),
+        AncientScrollSurface(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .heightIn(max = 660.dp)
