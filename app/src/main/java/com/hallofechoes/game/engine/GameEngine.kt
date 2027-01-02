@@ -1886,4 +1886,206 @@ object GameEngine {
 
     private fun appendLog(state: GameState, message: String): GameState =
         state.copy(messageLog = (state.messageLog + message).takeLast(6))
+
+    fun elementalMultiplier(monsterKind: String, element: DamageElement): Double =
+        when (monsterKind.lowercase()) {
+            "crawler" -> when (element) {
+                DamageElement.FIRE -> 1.35
+                DamageElement.POISON -> 0.65
+                else -> 1.0
+            }
+            "sentinel" -> when (element) {
+                DamageElement.ARCANE -> 1.25
+                DamageElement.PHYSICAL -> 0.85
+                else -> 1.0
+            }
+            "wraith" -> when (element) {
+                DamageElement.ARCANE, DamageElement.FIRE -> 1.35
+                DamageElement.PHYSICAL -> 0.70
+                else -> 1.0
+            }
+            "golem" -> when (element) {
+                DamageElement.FROST, DamageElement.ARCANE -> 1.30
+                DamageElement.PHYSICAL, DamageElement.POISON -> 0.70
+                else -> 1.0
+            }
+            "warden" -> when (element) {
+                DamageElement.ARCANE -> 1.25
+                DamageElement.POISON -> 0.65
+                else -> 1.0
+            }
+            else -> 1.0
+        }
+
+    fun elementalProfileText(monsterKind: String): String = when (monsterKind.lowercase()) {
+        "crawler" -> "Weak: Fire (+35%) · Resists: Poison"
+        "sentinel" -> "Weak: Arcane (+25%) · Resists: Physical"
+        "wraith" -> "Weak: Arcane, Fire (+35%) · Resists: Physical"
+        "golem" -> "Weak: Frost, Arcane (+30%) · Resists: Physical, Poison"
+        "warden" -> "Weak: Arcane (+25%) · Resists: Poison"
+        else -> "Balanced resistances"
+    }
+
+    fun biomeSetBonus(champion: Champion): Pair<Int, Int> {
+        val equippedNames = listOfNotNull(
+            champion.rightHand?.name,
+            champion.leftHand?.name,
+            champion.torso?.name,
+            champion.head?.name,
+            champion.legs?.name,
+            champion.feet?.name
+        ).map { it.lowercase() }
+        val themes = listOf(
+            listOf("ashlar", "echo"),
+            listOf("crypt"),
+            listOf("tide", "aqueduct"),
+            listOf("clockwork", "brass"),
+            listOf("sanctum", "obsidian")
+        )
+        val hasSet = themes.any { keys ->
+            equippedNames.count { name -> keys.any { k -> name.contains(k) } } >= 2
+        }
+        return if (hasSet) 2 to 2 else 0 to 0
+    }
+
+    fun enforceIronmanPermadeath(state: GameState): GameState {
+        if (state.difficulty != DifficultyMode.IRONMAN || state.ironmanDefeated) return state
+        if (state.champions.isNotEmpty() && state.champions.none { it.isAlive }) {
+            return appendLog(
+                state.copy(ironmanDefeated = true),
+                "IRONMAN FALLEN: All champions perished — save slot sealed."
+            )
+        }
+        return state
+    }
+
+    fun quickHealParty(state: GameState): GameState {
+        val injuredIdx = state.champions.withIndex()
+            .filter { it.value.isAlive && it.value.hp < it.value.maxHp }
+            .minByOrNull { it.value.hp.toFloat() / it.value.maxHp.coerceAtLeast(1) }
+            ?.index ?: return appendLog(state, "All living champions are already at full health.")
+
+        // 1. Try consuming a healing potion/flask from any living champion's backpack
+        for ((holderIdx, holder) in state.champions.withIndex()) {
+            if (!holder.isAlive) continue
+            val potIdx = holder.backpack.indexOfFirst {
+                (it.category == ItemCategory.POTION || it.category == ItemCategory.FLASK) && it.healAmount > 0
+            }
+            if (potIdx >= 0) {
+                val potion = holder.backpack[potIdx]
+                val updatedChamps = state.champions.mapIndexed { idx, c ->
+                    var nextC = c
+                    if (idx == holderIdx) {
+                        nextC = nextC.copy(backpack = nextC.backpack.filterIndexed { bi, _ -> bi != potIdx })
+                    }
+                    if (idx == injuredIdx) {
+                        nextC = nextC.copy(hp = (nextC.hp + potion.healAmount).coerceAtMost(nextC.maxHp))
+                    }
+                    nextC
+                }
+                return emitSound(
+                    appendLog(
+                        state.copy(
+                            champions = updatedChamps,
+                            lastVfxKind = ImpactVfxKind.HEAL,
+                            lastVfxTick = state.tick
+                        ),
+                        "Quick-Heal: ${holder.name} used ${potion.name} on ${state.champions[injuredIdx].name} (+${potion.healAmount} HP)."
+                    ),
+                    SoundEvent.SPELL
+                )
+            }
+        }
+
+        // 2. Otherwise cast a basic Vi heal from any living caster with >= 8 mana
+        val casterIdx = state.champions.indexOfFirst { it.isAlive && it.mana >= 8 }
+        if (casterIdx >= 0) {
+            val healAmt = 18
+            val updatedChamps = state.champions.mapIndexed { idx, c ->
+                var nextC = c
+                if (idx == casterIdx && !state.cheats.infiniteMana) {
+                    nextC = nextC.copy(mana = (nextC.mana - 8).coerceAtLeast(0))
+                }
+                if (idx == injuredIdx) {
+                    nextC = nextC.copy(hp = (nextC.hp + healAmt).coerceAtMost(nextC.maxHp))
+                }
+                nextC
+            }
+            return emitSound(
+                appendLog(
+                    state.copy(
+                        champions = updatedChamps,
+                        lastVfxKind = ImpactVfxKind.HEAL,
+                        lastVfxTick = state.tick
+                    ),
+                    "Quick-Heal: ${state.champions[casterIdx].name} channeled Vi on ${state.champions[injuredIdx].name} (+$healAmt HP)."
+                ),
+                SoundEvent.SPELL
+            )
+        }
+        return appendLog(state, "Quick-Heal unavailable: no healing flasks or Mana (>= 8) left.")
+    }
+
+    fun createAbyssLevel(seed: Long, depth: Int): DungeonLevel {
+        val safeDepth = depth.coerceAtLeast(1)
+        val rng = kotlin.random.Random(seed xor (safeDepth.toLong() * 0x9E3779B9L))
+        val w = 12
+        val h = 10
+        val grid = Array(h) { y -> Array(w) { x -> DungeonTile(x, y, TileType.WALL) } }
+        // Carve guaranteed connected main winding corridor + side chambers
+        val path = mutableListOf<Pair<Int, Int>>()
+        var cx = 1
+        var cy = 1
+        grid[cy][cx] = DungeonTile(cx, cy, TileType.STAIRS_UP)
+        path.add(cx to cy)
+        while (cx < w - 2 || cy < h - 2) {
+            val moveRight = when {
+                cx >= w - 2 -> false
+                cy >= h - 2 -> true
+                else -> rng.nextBoolean()
+            }
+            if (moveRight) cx++ else cy++
+            grid[cy][cx] = DungeonTile(cx, cy, TileType.FLOOR)
+            path.add(cx to cy)
+        }
+        grid[h - 2][w - 2] = DungeonTile(w - 2, h - 2, TileType.STAIRS_DOWN)
+        // Carve 2 side alcoves off the main corridor
+        for (k in 0 until 2) {
+            val anchor = path[rng.nextInt(1, (path.size - 1).coerceAtLeast(2))]
+            for ((dx, dy) in listOf(0 to -1, 0 to 1, -1 to 0, 1 to 0)) {
+                val nx = anchor.first + dx
+                val ny = anchor.second + dy
+                if (nx in 1 until (w - 1) && ny in 1 until (h - 1) && grid[ny][nx].type == TileType.WALL) {
+                    grid[ny][nx] = DungeonTile(nx, ny, if (k == 0) TileType.FOUNTAIN else TileType.FLOOR)
+                    break
+                }
+            }
+        }
+        val kinds = listOf("crawler", "sentinel", "wraith", "golem")
+        val monsters = (0 until 3).mapNotNull { idx ->
+            val spot = path.getOrNull(((idx + 1) * path.size) / 4) ?: return@mapNotNull null
+            val kind = kinds[(safeDepth + idx) % kinds.size]
+            val hp = 48 + safeDepth * 14 + idx * 6
+            val atk = 10 + safeDepth * 3
+            Monster(
+                id = "abyss_${safeDepth}_m$idx",
+                kind = kind,
+                name = "Abyssal ${kind.replaceFirstChar { it.uppercase() }}",
+                x = spot.first,
+                y = spot.second,
+                hp = hp,
+                maxHp = hp,
+                attackDamage = atk,
+                baseMoveInterval = (8 - (safeDepth / 3)).coerceAtLeast(4)
+            )
+        }
+        return DungeonLevel(
+            levelIndex = 4 + safeDepth,
+            name = "Echoing Abyss — Depth $safeDepth",
+            width = w,
+            height = h,
+            tiles = grid.flatMap { it.toList() },
+            monsters = monsters
+        )
+    }
 }

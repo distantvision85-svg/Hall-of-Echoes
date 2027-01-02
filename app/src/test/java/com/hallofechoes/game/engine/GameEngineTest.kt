@@ -327,4 +327,38 @@ class GameEngineTest {
         assertEquals(40, cheated.champions[0].hp)
         assertEquals(50, cheated.champions[0].leftHand?.lightCharge)
     }
+
+    @Test
+    fun elementalAffinitiesAndBiomeSetBonusWork() {
+        assertTrue(GameEngine.elementalMultiplier("crawler", DamageElement.FIRE) > 1.2)
+        assertTrue(GameEngine.elementalMultiplier("wraith", DamageElement.PHYSICAL) < 0.8)
+        assertTrue(GameEngine.elementalProfileText("warden").contains("Arcane"))
+
+        val wpn = Item("wpn_echo", "Echo Falchion", ItemCategory.WEAPON, 2.0f, attackPower = 6, preferredSlot = EquipmentSlot.RIGHT_HAND)
+        val arm = Item("arm_ashlar", "Ashlar Jerkin", ItemCategory.ARMOR, 3.0f, defensePower = 4, preferredSlot = EquipmentSlot.TORSO)
+        val champ = Champion("c1", "Torin", "Vanguard", hp = 80, maxHp = 80, stamina = 80, maxStamina = 80, mana = 20, maxMana = 20, rightHand = wpn, torso = arm)
+        assertEquals(2 to 2, GameEngine.biomeSetBonus(champ))
+    }
+
+    @Test
+    fun ironmanPermadeathQuickHealAndSeededAbyssWork() {
+        val fallen = Champion("c1", "Torin", "Vanguard", hp = 0, maxHp = 80, stamina = 0, maxStamina = 80, mana = 0, maxMana = 20)
+        val lvl = DungeonLevel(0, "Test", 3, 3, listOf(DungeonTile(1, 1, TileType.FLOOR)))
+        val iron = GameState(difficulty = DifficultyMode.IRONMAN, champions = listOf(fallen), levels = listOf(lvl))
+        val sealed = GameEngine.enforceIronmanPermadeath(iron)
+        assertTrue(sealed.ironmanDefeated)
+
+        val pot = Item("pot_heal", "Vitality Flask", ItemCategory.POTION, 0.5f, healAmount = 25)
+        val hurt = Champion("c2", "Lyra", "Mystic", hp = 30, maxHp = 80, stamina = 60, maxStamina = 60, mana = 20, maxMana = 20, backpack = listOf(pot))
+        val healed = GameEngine.quickHealParty(GameState(champions = listOf(hurt), levels = listOf(lvl)))
+        assertEquals(55, healed.champions[0].hp)
+        assertTrue(healed.champions[0].backpack.isEmpty())
+
+        val abyssA = GameEngine.createAbyssLevel(seed = 4242L, depth = 1)
+        val abyssB = GameEngine.createAbyssLevel(seed = 4242L, depth = 1)
+        assertEquals(abyssA.tiles, abyssB.tiles)
+        assertEquals(abyssA.monsters.size, 3)
+        assertEquals(TileType.STAIRS_UP, abyssA.tileAt(1, 1).type)
+        assertEquals(TileType.STAIRS_DOWN, abyssA.tileAt(10, 8).type)
+    }
 }
