@@ -477,6 +477,15 @@ data class DungeonLevel(
 }
 
 @Serializable
+enum class DamageElement {
+    PHYSICAL,
+    FIRE,
+    FROST,
+    POISON,
+    ARCANE
+}
+
+@Serializable
 enum class ImpactVfxKind {
     FIRE,
     ARCANE,
@@ -545,6 +554,7 @@ data class GameState(
     val quickCastSpells: List<String> = listOf("Arcane Torch", "Cinder Orb", "Stone Ward"),
     val difficulty: DifficultyMode = DifficultyMode.STANDARD,
     val mapPins: Map<Int, Map<String, String>> = emptyMap(),
+    val ironmanDefeated: Boolean = false,
     val messageLog: List<String> = listOf("You awaken in the Hall of Echoes.")
 ) {
     val currentLevel: DungeonLevel get() = levels[currentLevelIndex]

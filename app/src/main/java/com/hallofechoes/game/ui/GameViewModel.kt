@@ -50,7 +50,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             while (isActive) {
                 delay(166L)
                 if (!isPaused) {
-                    _state.update { GameEngine.stepTick(it) }
+                    _state.update { GameEngine.enforceIronmanPermadeath(GameEngine.stepTick(it)) }
                 }
             }
         }
@@ -59,6 +59,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 if (s.soundSeq > lastPlayedSoundSeq) {
                     lastPlayedSoundSeq = s.soundSeq
                     s.lastSoundEvent?.let { soundEngine.play(it) }
+                }
+                if (s.ironmanDefeated) {
+                    runCatching {
+                        if (slotFile(1).exists()) {
+                            slotFile(1).delete()
+                            _saveSlots.value = readSlotSummaries()
+                        }
+                    }
                 }
                 soundEngine.updateBiomeAmbience(
                     levelIndex = s.currentLevelIndex,
@@ -104,9 +112,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (f.exists()) json.decodeFromString<RunRecords>(f.readText()) else RunRecords()
     }.getOrDefault(RunRecords())
 
+    private fun atomicWriteText(target: File, content: String) {
+        val tmp = File(target.parentFile, "${target.name}.tmp")
+        tmp.writeText(content)
+        if (!tmp.renameTo(target)) {
+            target.writeText(content)
+            tmp.delete()
+        }
+    }
+
     private fun writeRunRecords(records: RunRecords) {
         runCatching {
-            recordsFile().writeText(json.encodeToString(RunRecords.serializer(), records))
+            atomicWriteText(recordsFile(), json.encodeToString(RunRecords.serializer(), records))
         }
     }
 
@@ -192,11 +209,27 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun restorePartyFull() = _state.update { GameEngine.restorePartyFull(it) }
 
     fun saveToSlot(slotNumber: Int = 1) {
+        if (_state.value.ironmanDefeated) {
+            _state.update { it.copy(messageLog = (it.messageLog + "Ironman slot sealed after party defeat.").takeLast(6)) }
+            return
+        }
         runCatching {
-            slotFile(slotNumber).writeText(SaveSerializer.serialize(_state.value))
+            atomicWriteText(slotFile(slotNumber), SaveSerializer.serialize(_state.value))
             _saveSlots.value = readSlotSummaries()
             _state.update { it.copy(messageLog = (it.messageLog + "Saved to Slot $slotNumber.").takeLast(6)) }
         }
+    }
+
+    fun quickHealParty() {
+        _state.update { GameEngine.quickHealParty(it) }
+    }
+
+    fun setSfxVolume(volume: Float) {
+        soundEngine.sfxVolume = volume.coerceIn(0f, 1f)
+    }
+
+    fun setAmbienceVolume(volume: Float) {
+        soundEngine.ambienceVolume = volume.coerceIn(0f, 1f)
     }
 
     fun loadFromSlot(slotNumber: Int = 1) {

@@ -40,6 +40,19 @@ class SoundEngine {
             syncAmbiencePlayback()
         }
 
+    @Volatile
+    var sfxVolume: Float = 1.0f
+
+    @Volatile
+    var ambienceVolume: Float = 0.75f
+        set(value) {
+            val clamped = value.coerceIn(0f, 1f)
+            field = clamped
+            synchronized(ambienceLock) {
+                runCatching { ambienceTrack?.setVolume(clamped) }
+            }
+        }
+
     fun updateBiomeAmbience(levelIndex: Int, active: Boolean) {
         synchronized(ambienceLock) {
             val clamped = levelIndex.coerceIn(0, 4)
@@ -90,6 +103,7 @@ class SoundEngine {
                 .build()
             track.write(pcm, 0, pcm.size)
             track.setLoopPoints(0, pcm.size, -1)
+            track.setVolume(ambienceVolume)
             track.play()
             ambienceTrack = track
             activeAmbienceLevel = clamped
@@ -165,6 +179,7 @@ class SoundEngine {
                         .setTransferMode(AudioTrack.MODE_STATIC)
                         .build()
                     track?.write(pcm, 0, pcm.size)
+                    track?.setVolume(sfxVolume)
                     track?.play()
                     val durationMs = (pcm.size * 1000L) / sampleRate + 35L
                     Thread.sleep(durationMs)
