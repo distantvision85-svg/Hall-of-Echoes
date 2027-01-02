@@ -57,6 +57,11 @@ import kotlin.math.roundToInt
 import kotlin.math.cos
 import kotlin.math.sin
 
+/**
+ * First-person grid dungeon renderer combining biome-textured masonry, emissive wall sconces,
+ * layered monster sprites, spell/combat VFX, optional 5x5 corner radar minimap, and tap/swipe
+ * viewport interaction.
+ */
 @Composable
 fun DungeonViewport(
     state: GameState,

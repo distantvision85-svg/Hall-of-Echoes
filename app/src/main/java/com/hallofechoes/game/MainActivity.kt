@@ -23,6 +23,15 @@ import com.hallofechoes.game.ui.LocalArtBank
 import com.hallofechoes.game.ui.TitleScreen
 import com.hallofechoes.game.ui.UiBlueprintLoader
 
+/**
+ * Single-activity Compose host for Hall of Echoes.
+ *
+ * Enforces edge-to-edge immersive fullscreen with transient swipe-to-reveal system bars so
+ * bottom directional controls are never clipped by Android navigation bars, re-applies
+ * immersive flags on window focus changes, loads bitmap assets asynchronously on
+ * `Dispatchers.IO`, and pauses the 6 Hz game loop whenever the activity backgrounds or the
+ * Title Screen is visible.
+ */
 class MainActivity : ComponentActivity() {
     private fun applyImmersiveMode() {
         WindowCompat.setDecorFitsSystemWindows(window, false)

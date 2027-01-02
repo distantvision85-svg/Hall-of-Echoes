@@ -59,6 +59,14 @@ import kotlin.math.cos
 import kotlinx.coroutines.delay
 import kotlin.math.sin
 
+/**
+ * Primary gameplay HUD screen framed inside a Gothic iron-and-parchment border.
+ *
+ * Coordinates display-cutout padding, `keepScreenOn` window flag, hardware keyboard/gamepad
+ * focus handling, the first-person [DungeonViewport], party status cards, quick-cast bar,
+ * 6-rune casting strip, compact cobblestone directional pad, slide-out formation drawer, and
+ * all modal scroll dialogs.
+ */
 @Composable
 fun DungeonHudScreen(viewModel: GameViewModel, onReturnToTitle: () -> Unit = {}) {
     val bp = LocalUiBlueprint.current

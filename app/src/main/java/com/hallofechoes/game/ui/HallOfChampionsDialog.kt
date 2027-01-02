@@ -18,6 +18,10 @@ import com.hallofechoes.game.engine.ChampionRoster
 import com.hallofechoes.game.engine.GameEngine
 import com.hallofechoes.game.engine.SkillClass
 
+/**
+ * Recruitment and reincarnation scroll listing the 24-champion roster with class affinities,
+ * starting attributes, and party slot selection.
+ */
 @Composable
 fun HallOfChampionsDialog(
     currentParty: List<Champion>,

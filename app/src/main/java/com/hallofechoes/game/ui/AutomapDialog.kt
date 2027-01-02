@@ -16,6 +16,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hallofechoes.game.engine.*
 
+/**
+ * Fog-of-war top-down automap scroll showing explored tiles, doors, stairs, switches, and
+ * player-placed map pins for the active dungeon floor.
+ */
 @Composable
 fun AutomapDialog(
     state: GameState,

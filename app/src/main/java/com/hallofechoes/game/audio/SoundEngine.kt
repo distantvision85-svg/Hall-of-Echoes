@@ -18,6 +18,14 @@ import kotlin.random.Random
  * Uses a bounded daemon pool, thread-safe PCM cache, and per-event debouncing
  * to avoid AudioTrack exhaustion during rapid combat or movement.
  */
+/**
+ * Procedural 16-bit PCM sound effect and biome ambience synthesizer backed by Android
+ * `AudioTrack`.
+ *
+ * Generates all dungeon SFX and ambient drone loops in memory with zero external audio files.
+ * Callers must invoke [release] from `ViewModel.onCleared` to stop background synthesis
+ * threads and release native audio tracks.
+ */
 class SoundEngine {
     private val sampleRate = 22050
     private val cache = ConcurrentHashMap<SoundEvent, ShortArray>()

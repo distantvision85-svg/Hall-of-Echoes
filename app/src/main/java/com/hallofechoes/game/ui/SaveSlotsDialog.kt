@@ -23,6 +23,9 @@ data class SaveSlotSummary(
     val tick: Long = 0L
 )
 
+/**
+ * Standalone 3-slot offline save/load scroll used from the Title Screen and quick-load flows.
+ */
 @Composable
 fun SaveSlotsDialog(
     slots: List<SaveSlotSummary>,

@@ -104,6 +104,12 @@ data class UiBlueprintSpec(
 )
 
 @Immutable
+/**
+ * Parsed, WCAG-verified color tokens resolved from `assets/blueprints/hall_of_echoes_blueprint.json`.
+ *
+ * Centralizes all UI colors (parchment, iron borders, wax seals, rune elements, and status
+ * accents) so `scripts/validate_ui_blueprint.py` can enforce zero hardcoded UI colors.
+ */
 data class ResolvedThemeTokens(
     val shellBg: Color,
     val surfaceBg: Color,

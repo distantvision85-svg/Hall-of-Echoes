@@ -3,6 +3,12 @@ package com.hallofechoes.game.engine
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+/**
+ * Deterministic JSON serializer for offline [GameState] save slots.
+ *
+ * Uses `ignoreUnknownKeys = true` and `encodeDefaults = true` so saves written by earlier
+ * schema versions remain forward-compatible when new fields are introduced.
+ */
 object SaveSerializer {
     private val json = Json {
         prettyPrint = true

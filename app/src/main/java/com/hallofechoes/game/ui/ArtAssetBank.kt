@@ -47,6 +47,13 @@ data class SpriteAsset(
 )
 
 @Immutable
+/**
+ * In-memory cache of decoded WebP sprites, biome masonry textures, portraits, and paired
+ * emissive glow maps loaded from `assets/art/asset_manifest.json`.
+ *
+ * Every lookup returns nullable `ImageBitmap` so composables fall back gracefully to
+ * procedural Canvas rendering in headless previews or JVM tests.
+ */
 class ArtAssetBank(
     val titleBg: ImageBitmap? = null,
     val titleEmissive: ImageBitmap? = null,
