@@ -35,6 +35,7 @@ fun VictoryDialog(
     runRecords: RunRecords = RunRecords(),
     onContinueExploring: () -> Unit,
     onStartNewGamePlus: () -> Unit = {},
+    onEnterEchoingAbyss: () -> Unit = {},
     onReturnToTitle: () -> Unit
 ) {
     val bp = LocalUiBlueprint.current
@@ -254,6 +255,24 @@ fun VictoryDialog(
                 ) {
                     Text(
                         text = "New Game+ (Cycle ${state.newGamePlusCycle + 1}) — Keep Party & Gear",
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Button(
+                    onClick = onEnterEchoingAbyss,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = tokens.surfaceBg,
+                        contentColor = tokens.accentSecondary
+                    ),
+                    border = BorderStroke(1.5.dp, tokens.accentSecondary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(touchH)
+                ) {
+                    Text(
+                        text = "Descend into Echoing Abyss (Endless)",
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

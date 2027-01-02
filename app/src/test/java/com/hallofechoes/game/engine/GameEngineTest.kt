@@ -361,4 +361,26 @@ class GameEngineTest {
         assertEquals(TileType.STAIRS_UP, abyssA.tileAt(1, 1).type)
         assertEquals(TileType.STAIRS_DOWN, abyssA.tileAt(10, 8).type)
     }
+
+    @Test
+    fun saveMigrationAndMultiFloorSoakTest() {
+        val lvl = GameEngine.createAbyssLevel(seed = 9001L, depth = 1)
+        val hero = Champion("c1", "Torin", "Vanguard", hp = 85, maxHp = 85, stamina = 80, maxStamina = 80, mana = 30, maxMana = 30)
+        var state = GameState(partyX = 1, partyY = 1, champions = listOf(hero), levels = listOf(lvl))
+        val serialized = SaveSerializer.serialize(state)
+        val restored = SaveSerializer.deserialize(serialized).getOrThrow()
+        assertEquals(state.partyX, restored.partyX)
+        assertFalse(restored.ironmanDefeated)
+
+        // 100-tick simulation soak test + Abyss depths 1..3 verification
+        for (i in 0 until 100) {
+            state = GameEngine.enforceIronmanPermadeath(GameEngine.stepTick(state))
+        }
+        assertEquals(100L, state.tick)
+        for (d in 1..3) {
+            val abyss = GameEngine.createAbyssLevel(seed = 777L, depth = d)
+            assertEquals("Echoing Abyss — Depth $d", abyss.name)
+            assertEquals(120, abyss.tiles.size)
+        }
+    }
 }

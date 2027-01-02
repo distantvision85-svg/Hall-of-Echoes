@@ -25,6 +25,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _isMuted = MutableStateFlow(false)
     val isMuted: StateFlow<Boolean> = _isMuted.asStateFlow()
 
+    private val _sfxVolume = MutableStateFlow(1.0f)
+    val sfxVolume: StateFlow<Float> = _sfxVolume.asStateFlow()
+
+    private val _ambienceVolume = MutableStateFlow(0.75f)
+    val ambienceVolume: StateFlow<Float> = _ambienceVolume.asStateFlow()
+
     @Volatile
     private var isPaused: Boolean = true
 
@@ -225,11 +231,35 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setSfxVolume(volume: Float) {
-        soundEngine.sfxVolume = volume.coerceIn(0f, 1f)
+        val v = volume.coerceIn(0f, 1f)
+        _sfxVolume.value = v
+        soundEngine.sfxVolume = v
     }
 
     fun setAmbienceVolume(volume: Float) {
-        soundEngine.ambienceVolume = volume.coerceIn(0f, 1f)
+        val v = volume.coerceIn(0f, 1f)
+        _ambienceVolume.value = v
+        soundEngine.ambienceVolume = v
+    }
+
+    fun enterEchoingAbyss(seed: Long = (System.currentTimeMillis() and 0xFFFFFL).coerceAtLeast(1L)) {
+        _state.update { current ->
+            val nextDepth = (current.levels.size - 4).coerceAtLeast(1)
+            val abyssLevel = GameEngine.createAbyssLevel(seed = seed, depth = nextDepth)
+            val newLevels = current.levels + abyssLevel
+            val targetIdx = newLevels.lastIndex
+            GameEngine.revealAroundParty(
+                current.copy(
+                    levels = newLevels,
+                    currentLevelIndex = targetIdx,
+                    partyX = 1,
+                    partyY = 1,
+                    partyFacing = Direction.EAST,
+                    hasWon = false,
+                    messageLog = (current.messageLog + "Entered Echoing Abyss Depth $nextDepth (Seed #$seed).").takeLast(6)
+                )
+            )
+        }
     }
 
     fun loadFromSlot(slotNumber: Int = 1) {
