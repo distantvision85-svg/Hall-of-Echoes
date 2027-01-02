@@ -1,12 +1,13 @@
 package com.hallofechoes.game.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,10 +16,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.hallofechoes.game.BuildConfig
+import com.hallofechoes.game.engine.DifficultyMode
 import com.hallofechoes.game.engine.GameEngine
+import com.hallofechoes.game.engine.RunRecords
+
+private enum class MenuTab(val label: String) {
+    EXPEDITION("EXPEDITION"),
+    SAVES("SAVES"),
+    SETTINGS("SETTINGS")
+}
 
 @Composable
 fun SettingsDialog(
@@ -26,7 +36,20 @@ fun SettingsDialog(
     isSleeping: Boolean,
     showCornerMinimap: Boolean = true,
     swipeToTurnEnabled: Boolean = true,
+    invertSwipeTurn: Boolean = false,
+    hapticsEnabled: Boolean = true,
+    keepScreenOn: Boolean = true,
+    autoSaveEnabled: Boolean = true,
     activeCheatCount: Int,
+    floorName: String = "Hall of Echoes",
+    floorNumber: Int = 1,
+    difficultyMode: DifficultyMode = DifficultyMode.STANDARD,
+    aliveCount: Int = 4,
+    partySize: Int = 4,
+    monstersSlain: Int = 0,
+    ticksElapsed: Long = 0L,
+    runRecords: RunRecords = RunRecords(),
+    saveSlots: List<SaveSlotSummary> = emptyList(),
     codexDiscovered: Int = 0,
     codexTotal: Int = 0,
     bestiaryDiscovered: Int = 0,
@@ -39,6 +62,10 @@ fun SettingsDialog(
     onOpenFeats: () -> Unit = {},
     onToggleMinimap: () -> Unit = {},
     onToggleSwipeToTurn: () -> Unit = {},
+    onToggleInvertSwipeTurn: () -> Unit = {},
+    onToggleHaptics: () -> Unit = {},
+    onToggleKeepScreenOn: () -> Unit = {},
+    onToggleAutoSave: () -> Unit = {},
     sfxVolume: Float = 1.0f,
     ambienceVolume: Float = 0.75f,
     onSfxVolumeChange: (Float) -> Unit = {},
@@ -46,7 +73,12 @@ fun SettingsDialog(
     onQuickHeal: () -> Unit = {},
     onToggleMute: () -> Unit,
     onToggleSleep: () -> Unit,
-    onOpenSaves: () -> Unit,
+    onOpenSaves: () -> Unit = {},
+    onSaveSlot: (Int) -> Unit = {},
+    onLoadSlot: (Int) -> Unit = {},
+    onDeleteSlot: (Int) -> Unit = {},
+    onNewGame: () -> Unit = {},
+    onReturnToTitle: (() -> Unit)? = null,
     onOpenCheatMenu: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -55,264 +87,647 @@ fun SettingsDialog(
     val cobble = art.uiSprite("cobble_tile")
     val gearIcon = art.uiSprite("icon_gear")
 
+    var activeTab by remember { mutableStateOf(MenuTab.EXPEDITION) }
     var sealTapCount by remember { mutableIntStateOf(0) }
     var sealUnlocked by remember { mutableStateOf(activeCheatCount > 0) }
+    var confirmDeleteSlot by remember { mutableStateOf<Int?>(null) }
+    var confirmNewExpedition by remember { mutableStateOf(false) }
+    var confirmTitleReturn by remember { mutableStateOf(false) }
+    var showControlsGuide by remember { mutableStateOf(false) }
+    var quickSaveBanner by remember { mutableStateOf<String?>(null) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = tokens.modalCard,
-            border = BorderStroke(2.dp, tokens.bronzeTrim),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+    AncientScrollDialog(
+        title = "Settings & Expedition",
+        subtitle = "Floor $floorNumber · $floorName · ${difficultyMode.label}",
+        onDismiss = onDismiss,
+        warmParchment = false,
+        headerContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                if (gearIcon != null) {
+                    Image(
+                        bitmap = gearIcon,
+                        contentDescription = "Settings",
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "EXPEDITION & SETTINGS",
+                        color = tokens.accentPrimary,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = "Floor $floorNumber · $floorName · ${difficultyMode.label}",
+                        color = tokens.textMuted,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    ) {
+        // 3-Tab Ribbon: EXPEDITION | SAVES | SETTINGS
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            MenuTab.entries.forEach { tab ->
+                val selected = activeTab == tab
+                val shape = RoundedCornerShape(5.dp)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(34.dp)
+                        .clip(shape)
+                        .background(if (selected) tokens.waxSeal else tokens.slotRecess)
+                        .border(
+                            1.dp,
+                            if (selected) tokens.accentPrimary else tokens.slotIronBorder,
+                            shape
+                        )
+                        .clickable {
+                            activeTab = tab
+                            confirmDeleteSlot = null
+                            confirmNewExpedition = false
+                            confirmTitleReturn = false
+                        }
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Text(
+                        text = tab.label,
+                        color = if (selected) tokens.parchmentLight else tokens.textMuted,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 430.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            when (activeTab) {
+                MenuTab.EXPEDITION -> {
+                    // Live Expedition Telemetry Strip
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(tokens.slotRecess)
+                            .border(1.dp, tokens.slotIronBorder, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
                     ) {
-                        if (gearIcon != null) {
-                            Image(
-                                bitmap = gearIcon,
-                                contentDescription = "Settings",
-                                modifier = Modifier.size(28.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Party: $aliveCount/$partySize standing  •  Slain: $monstersSlain  •  Ticks: $ticksElapsed",
+                                color = tokens.textPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            val abyssText = if (runRecords.deepestAbyssFloor >= 6) {
+                                "Deepest Abyss: Floor ${runRecords.deepestAbyssFloor}"
+                            } else {
+                                "Victories: ${runRecords.totalVictories}"
+                            }
+                            Text(
+                                text = "$abyssText  •  Feats: $featsUnlocked/$featsTotal  •  Codex: $codexDiscovered/$codexTotal",
+                                color = tokens.textMuted,
+                                fontSize = 10.sp
                             )
                         }
-                        Text(
-                            text = "SETTINGS & EXPEDITION",
-                            color = tokens.accentPrimary,
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
                     }
-                    TextButton(onClick = onDismiss) {
-                        Text("Close", color = tokens.textMuted, fontSize = 12.sp)
-                    }
-                }
 
-                // Incorporated Top Utilities as Ancient Cobblestone Tiles (2x2)
-                Text(
-                    text = "DUNGEON UTILITIES",
-                    color = tokens.textMuted,
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CobbleUtilityTile(
-                        title = "AUTOMAP",
-                        subtitle = "Explored halls",
-                        cobble = cobble,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            onDismiss()
-                            onOpenAutomap()
-                        }
-                    )
-                    CobbleUtilityTile(
-                        title = if (isMuted) "SFX MUTED" else "SOUND & SFX",
-                        subtitle = if (isMuted) "Tap to unmute" else "Audio active",
-                        cobble = cobble,
-                        modifier = Modifier.weight(1f),
-                        onClick = onToggleMute
-                    )
-
-                // Quick-Heal Party + Independent Audio Volume Sliders (v3.0.0)
-                Button(
-                    onClick = onQuickHeal,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = tokens.surfaceBg,
-                        contentColor = tokens.accentPrimary
-                    ),
-                    border = BorderStroke(1.dp, tokens.bronzeTrim),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) {
-                    Text(
-                        text = "Quick-Heal Most Injured Champion",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(tokens.surfaceBg)
-                        .border(1.dp, tokens.borderColor, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "SFX Volume: ${(sfxVolume * 100).toInt()}%",
-                        color = tokens.textPrimary,
-                        fontSize = 11.sp
-                    )
-                    Slider(
-                        value = sfxVolume,
-                        onValueChange = onSfxVolumeChange,
-                        valueRange = 0f..1f
-                    )
-                    Text(
-                        text = "Dungeon Ambience: ${(ambienceVolume * 100).toInt()}%",
-                        color = tokens.textPrimary,
-                        fontSize = 11.sp
-                    )
-                    Slider(
-                        value = ambienceVolume,
-                        onValueChange = onAmbienceVolumeChange,
-                        valueRange = 0f..1f
-                    )
-                }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CobbleUtilityTile(
-                        title = if (isSleeping) "WAKE PARTY" else "CAMP & REST",
-                        subtitle = if (isSleeping) "Resume dungeon" else "Recover HP & MP",
-                        cobble = cobble,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            onToggleSleep()
-                            onDismiss()
-                        }
-                    )
-                    CobbleUtilityTile(
-                        title = "SAVE / LOAD",
-                        subtitle = "3 expedition slots",
-                        cobble = cobble,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            onDismiss()
-                            onOpenSaves()
-                        }
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CobbleUtilityTile(
-                        title = "ECHOES CODEX",
-                        subtitle = if (codexTotal > 0) "$codexDiscovered/$codexTotal plaques" else "Lore journal",
-                        cobble = cobble,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            onDismiss()
-                            onOpenCodex()
-                        }
-                    )
-                    CobbleUtilityTile(
-                        title = "BESTIARY",
-                        subtitle = "$bestiaryDiscovered/$bestiaryTotal species",
-                        cobble = cobble,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            onDismiss()
-                            onOpenBestiary()
-                        }
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CobbleUtilityTile(
-                        title = "FEATS",
-                        subtitle = "$featsUnlocked/$featsTotal unlocked",
-                        cobble = cobble,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            onDismiss()
-                            onOpenFeats()
-                        }
-                    )
-                    CobbleUtilityTile(
-                        title = if (showCornerMinimap) "RADAR: ON" else "RADAR: OFF",
-                        subtitle = "5x5 corner minimap",
-                        cobble = cobble,
-                        modifier = Modifier.weight(1f),
-                        onClick = onToggleMinimap
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CobbleUtilityTile(
-                        title = if (swipeToTurnEnabled) "SWIPE TURN: ON" else "SWIPE TURN: OFF",
-                        subtitle = "Viewport drag turn · Gamepad ready",
-                        cobble = cobble,
-                        modifier = Modifier.weight(1f),
-                        onClick = onToggleSwipeToTurn
-                    )
-                }
-
-                // Semi-hidden Arcane Cheat Seal (tap 5x to reveal Forbidden Echoes button)
-                if (sealUnlocked) {
-                    OutlinedButton(
-                        onClick = {
-                            onDismiss()
-                            onOpenCheatMenu()
-                        },
-                        border = BorderStroke(1.dp, tokens.accentSecondary),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
+                    // Primary Party Actions (Quick-Save & Quick-Heal)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        val badge = if (activeCheatCount > 0) " ($activeCheatCount active)" else ""
-                        Text(
-                            text = "Forbidden Echoes — Arcane Cheat Menu$badge",
-                            color = tokens.accentSecondary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
+                        WaxSealButton(
+                            label = "Quick-Save (Slot 1)",
+                            primary = true,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                onSaveSlot(1)
+                                quickSaveBanner = "Saved to Slot 1"
+                            }
+                        )
+                        WaxSealButton(
+                            label = "Quick-Heal Party",
+                            primary = false,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                onQuickHeal()
+                                quickSaveBanner = "Healed most injured champion"
+                            }
                         )
                     }
-                } else {
-                    val remaining = (5 - sealTapCount).coerceAtLeast(1)
-                    val sealHint = if (sealTapCount == 0) {
-                        "Hall of Echoes v3.1.1 · Arcane Seal"
-                    } else {
-                        "Arcane Seal stirs… ($remaining more)"
+                    if (quickSaveBanner != null) {
+                        Text(
+                            text = quickSaveBanner ?: "",
+                            color = tokens.success,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(tokens.shellBg)
-                            .border(1.dp, tokens.borderColor.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
-                            .clickable {
-                                sealTapCount += 1
-                                if (sealTapCount >= 5) {
-                                    sealUnlocked = true
+
+                    // 2x3 Expedition Utilities Grid
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CobbleUtilityTile(
+                            title = if (isSleeping) "WAKE PARTY" else "CAMP & REST",
+                            subtitle = if (isSleeping) "Resume dungeon" else "Recover HP & MP",
+                            cobble = cobble,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                onToggleSleep()
+                                onDismiss()
+                            }
+                        )
+                        CobbleUtilityTile(
+                            title = "AUTOMAP",
+                            subtitle = "Explored halls & pins",
+                            cobble = cobble,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                onDismiss()
+                                onOpenAutomap()
+                            }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CobbleUtilityTile(
+                            title = "ECHOES CODEX",
+                            subtitle = if (codexTotal > 0) "$codexDiscovered/$codexTotal plaques" else "Lore journal",
+                            cobble = cobble,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                onDismiss()
+                                onOpenCodex()
+                            }
+                        )
+                        CobbleUtilityTile(
+                            title = "BESTIARY",
+                            subtitle = "$bestiaryDiscovered/$bestiaryTotal species",
+                            cobble = cobble,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                onDismiss()
+                                onOpenBestiary()
+                            }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CobbleUtilityTile(
+                            title = "FEATS",
+                            subtitle = "$featsUnlocked/$featsTotal unlocked",
+                            cobble = cobble,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                onDismiss()
+                                onOpenFeats()
+                            }
+                        )
+                        CobbleUtilityTile(
+                            title = "SAVE SLOTS",
+                            subtitle = "${saveSlots.count { it.exists }}/3 active saves",
+                            cobble = cobble,
+                            modifier = Modifier.weight(1f),
+                            onClick = { activeTab = MenuTab.SAVES }
+                        )
+                    }
+
+                    if (onReturnToTitle != null) {
+                        if (confirmTitleReturn) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                WaxSealButton(
+                                    label = "Cancel",
+                                    primary = false,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { confirmTitleReturn = false }
+                                )
+                                WaxSealButton(
+                                    label = "Save & Exit to Title",
+                                    primary = true,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        onSaveSlot(1)
+                                        onDismiss()
+                                        onReturnToTitle()
+                                    }
+                                )
+                            }
+                        } else {
+                            WaxSealButton(
+                                label = "Return to Title Screen",
+                                primary = false,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { confirmTitleReturn = true }
+                            )
+                        }
+                    }
+                }
+
+                MenuTab.SAVES -> {
+                    Text(
+                        text = if (autoSaveEnabled) "Auto-save on floor change is ON (writes to Slot 1)." else "Auto-save on floor change is OFF.",
+                        color = tokens.textMuted,
+                        fontSize = 10.sp
+                    )
+
+                    if (saveSlots.isEmpty()) {
+                        WaxSealButton(
+                            label = "Open Save Slots Manager",
+                            primary = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                onDismiss()
+                                onOpenSaves()
+                            }
+                        )
+                    } else {
+                        saveSlots.forEach { slot ->
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(tokens.slotRecess)
+                                    .border(1.dp, if (slot.exists) tokens.bronzeTrim else tokens.slotIronBorder, RoundedCornerShape(7.dp))
+                                    .padding(9.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Slot ${slot.slotNumber}: ${slot.floorName}",
+                                        color = if (slot.exists) tokens.accentPrimary else tokens.textMuted,
+                                        fontFamily = FontFamily.Serif,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (slot.exists) {
+                                        Text(
+                                            text = "${slot.partySize} heroes · T${slot.tick}",
+                                            color = tokens.textMuted,
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                }
+                                if (confirmDeleteSlot == slot.slotNumber) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        WaxSealButton(
+                                            label = "Keep Slot",
+                                            primary = false,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = { confirmDeleteSlot = null }
+                                        )
+                                        WaxSealButton(
+                                            label = "Confirm Erase",
+                                            primary = true,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                onDeleteSlot(slot.slotNumber)
+                                                confirmDeleteSlot = null
+                                            }
+                                        )
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        WaxSealButton(
+                                            label = "Save",
+                                            primary = true,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                onSaveSlot(slot.slotNumber)
+                                                onDismiss()
+                                            }
+                                        )
+                                        WaxSealButton(
+                                            label = "Load",
+                                            primary = false,
+                                            enabled = slot.exists,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                onLoadSlot(slot.slotNumber)
+                                                onDismiss()
+                                            }
+                                        )
+                                        WaxSealButton(
+                                            label = "Del",
+                                            primary = false,
+                                            enabled = slot.exists,
+                                            onClick = { confirmDeleteSlot = slot.slotNumber }
+                                        )
+                                    }
                                 }
                             }
+                        }
+                    }
+
+                    // New Expedition with safe inline confirmation
+                    if (confirmNewExpedition) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            WaxSealButton(
+                                label = "Cancel",
+                                primary = false,
+                                modifier = Modifier.weight(1f),
+                                onClick = { confirmNewExpedition = false }
+                            )
+                            WaxSealButton(
+                                label = "Confirm Fresh Run",
+                                primary = true,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    onNewGame()
+                                    onDismiss()
+                                }
+                            )
+                        }
+                    } else {
+                        WaxSealButton(
+                            label = "Start New Expedition",
+                            primary = false,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { confirmNewExpedition = true }
+                        )
+                    }
+                }
+
+                MenuTab.SETTINGS -> {
+                    // AUDIO SECTION
+                    SettingsSectionHeader("AUDIO & SOUND")
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(tokens.slotRecess)
+                            .border(1.dp, tokens.slotIronBorder, RoundedCornerShape(7.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
+                        SettingsToggleRow(
+                            title = "Master Audio",
+                            subtitle = if (isMuted) "All sound muted" else "SFX & dungeon ambience active",
+                            checked = !isMuted,
+                            onCheckedChange = { onToggleMute() }
+                        )
                         Text(
-                            text = sealHint,
-                            color = tokens.textMuted.copy(alpha = 0.78f),
+                            text = "SFX Volume: ${(sfxVolume * 100).toInt()}%",
+                            color = tokens.textPrimary,
                             fontSize = 11.sp
                         )
+                        Slider(
+                            value = sfxVolume,
+                            onValueChange = onSfxVolumeChange,
+                            enabled = !isMuted,
+                            valueRange = 0f..1f
+                        )
+                        Text(
+                            text = "Dungeon Ambience: ${(ambienceVolume * 100).toInt()}%",
+                            color = tokens.textPrimary,
+                            fontSize = 11.sp
+                        )
+                        Slider(
+                            value = ambienceVolume,
+                            onValueChange = onAmbienceVolumeChange,
+                            enabled = !isMuted,
+                            valueRange = 0f..1f
+                        )
+                    }
+
+                    // CONTROLS & FEEDBACK SECTION
+                    SettingsSectionHeader("CONTROLS & FEEDBACK")
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(tokens.slotRecess)
+                            .border(1.dp, tokens.slotIronBorder, RoundedCornerShape(7.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        SettingsToggleRow(
+                            title = "Haptic Feedback",
+                            subtitle = "Tactile pulse on combat, doors & switches",
+                            checked = hapticsEnabled,
+                            onCheckedChange = { onToggleHaptics() }
+                        )
+                        SettingsToggleRow(
+                            title = "Swipe Viewport to Turn",
+                            subtitle = "Horizontal drag on 3D view turns party",
+                            checked = swipeToTurnEnabled,
+                            onCheckedChange = { onToggleSwipeToTurn() }
+                        )
+                        SettingsToggleRow(
+                            title = "Invert Swipe Direction",
+                            subtitle = "Reverse left/right viewport swipe turning",
+                            checked = invertSwipeTurn,
+                            enabled = swipeToTurnEnabled,
+                            onCheckedChange = { onToggleInvertSwipeTurn() }
+                        )
+                    }
+
+                    // DISPLAY & GAMEPLAY SECTION
+                    SettingsSectionHeader("DISPLAY & GAMEPLAY")
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(tokens.slotRecess)
+                            .border(1.dp, tokens.slotIronBorder, RoundedCornerShape(7.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        SettingsToggleRow(
+                            title = "Corner 5×5 Radar",
+                            subtitle = "Show live mini-compass in viewport corner",
+                            checked = showCornerMinimap,
+                            onCheckedChange = { onToggleMinimap() }
+                        )
+                        SettingsToggleRow(
+                            title = "Auto-Save on Floor Change",
+                            subtitle = "Automatically save to Slot 1 when descending",
+                            checked = autoSaveEnabled,
+                            onCheckedChange = { onToggleAutoSave() }
+                        )
+                        SettingsToggleRow(
+                            title = "Keep Screen Awake",
+                            subtitle = "Prevent screen sleep while exploring",
+                            checked = keepScreenOn,
+                            onCheckedChange = { onToggleKeepScreenOn() }
+                        )
+                    }
+
+                    // CONTROLS & GAMEPAD GUIDE
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(tokens.slotRecess)
+                            .border(1.dp, tokens.slotIronBorder, RoundedCornerShape(7.dp))
+                            .clickable { showControlsGuide = !showControlsGuide }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Gamepad & Keyboard Bindings",
+                                    color = tokens.accentPrimary,
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                                Text(
+                                    text = if (showControlsGuide) "Hide ▲" else "Show ▼",
+                                    color = tokens.textMuted,
+                                    fontSize = 10.sp
+                                )
+                            }
+                            if (showControlsGuide) {
+                                Text(
+                                    text = "Move: W/S or D-Pad Up/Down · Turn: A/D or L1/R1 · Strafe: Q/E\nAttack: Space/A · Interact: F/X · Quick-Heal: H/Y · Bag: I/B · Map: M\nSystem Bars: Swipe from top or bottom edge to reveal Android bars.",
+                                    color = tokens.textMuted,
+                                    fontSize = 10.sp,
+                                    lineHeight = 14.sp
+                                )
+                            }
+                        }
+                    }
+
+                    // Semi-hidden Arcane Cheat Seal (tap 5x to reveal Forbidden Echoes button)
+                    if (sealUnlocked) {
+                        val badge = if (activeCheatCount > 0) " ($activeCheatCount active)" else ""
+                        WaxSealButton(
+                            label = "Forbidden Echoes — Cheat Menu$badge",
+                            primary = false,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                onDismiss()
+                                onOpenCheatMenu()
+                            }
+                        )
+                    } else {
+                        val remaining = (5 - sealTapCount).coerceAtLeast(1)
+                        val sealHint = if (sealTapCount == 0) {
+                            "Hall of Echoes v${BuildConfig.VERSION_NAME} · Offline Edition"
+                        } else {
+                            "Arcane Seal stirs… ($remaining more)"
+                        }
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(tokens.shellBg)
+                                .border(1.dp, tokens.borderColor.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                .clickable {
+                                    sealTapCount += 1
+                                    if (sealTapCount >= 5) {
+                                        sealUnlocked = true
+                                    }
+                                }
+                        ) {
+                            Text(
+                                text = sealHint,
+                                color = tokens.textMuted.copy(alpha = 0.78f),
+                                fontSize = 10.sp
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsSectionHeader(title: String) {
+    val tokens = LocalUiBlueprint.current.tokens
+    Text(
+        text = title,
+        color = tokens.accentPrimary,
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 11.sp
+    )
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val tokens = LocalUiBlueprint.current.tokens
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(
+                text = title,
+                color = if (enabled) tokens.textPrimary else tokens.textMuted,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp
+            )
+            Text(
+                text = subtitle,
+                color = tokens.textMuted,
+                fontSize = 10.sp
+            )
+        }
+        Switch(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = onCheckedChange
+        )
     }
 }
 
@@ -328,7 +743,7 @@ private fun CobbleUtilityTile(
     val shape = RoundedCornerShape(7.dp)
     Box(
         modifier = modifier
-            .height(60.dp)
+            .height(54.dp)
             .clip(shape)
             .background(tokens.elevatedSurfaceBg)
             .border(1.dp, tokens.bronzeTrim.copy(alpha = 0.75f), shape)
@@ -346,8 +761,8 @@ private fun CobbleUtilityTile(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(tokens.shellBg.copy(alpha = 0.42f))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .background(tokens.shellBg.copy(alpha = 0.45f))
+                .padding(horizontal = 9.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.Center
         ) {
             Text(
@@ -355,14 +770,15 @@ private fun CobbleUtilityTile(
                 color = tokens.accentPrimary,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 maxLines = 1
             )
             Text(
                 text = subtitle,
                 color = tokens.textPrimary,
-                fontSize = 10.sp,
-                maxLines = 1
+                fontSize = 9.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

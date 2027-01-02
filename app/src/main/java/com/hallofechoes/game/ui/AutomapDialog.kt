@@ -31,25 +31,11 @@ fun AutomapDialog(
     val revealAll = state.cheats.revealSecrets || state.trueSightTicks > 0
     var selectedPinLabel by remember { mutableStateOf(GameEngine.mapPinLabels.first()) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = tokens.modalCard,
-        title = {
-            Column {
-                Text(
-                    "Labyrinth Automap",
-                    color = tokens.accentPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
-                )
-                Text(
-                    "${level.name} · (${state.partyX}, ${state.partyY}) Facing ${state.partyFacing.name}",
-                    color = tokens.textMuted,
-                    fontSize = 12.sp
-                )
-            }
-        },
-        text = {
+    AncientScrollDialog(
+        title = "Labyrinth Automap",
+        subtitle = "${level.name} · (${state.partyX}, ${state.partyY}) Facing ${state.partyFacing.name}",
+        onDismiss = onDismiss
+    ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -199,11 +185,5 @@ fun AutomapDialog(
                     fontSize = 10.sp
                 )
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = tokens.accentPrimary)
-            }
-        }
-    )
+    }
 }

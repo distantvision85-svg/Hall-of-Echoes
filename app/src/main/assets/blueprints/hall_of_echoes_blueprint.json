@@ -1,6 +1,6 @@
 {
   "blueprintId": "hall_of_echoes_torchlit_stone",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "displayName": "Gothic Stone & Runic Bronze",
   "tokens": {
     "shellBg": "#0B0A09",
@@ -32,7 +32,20 @@
     "gemRuby": "#DA3A3A",
     "gemEmerald": "#38C66C",
     "gemSapphire": "#4094EC",
-    "gemTopaz": "#EBAE34"
+    "gemTopaz": "#EBAE34",
+    "parchmentLight": "#E8D8B5",
+    "parchmentMid": "#D6C093",
+    "parchmentEdge": "#AE905C",
+    "parchmentInk": "#26180D",
+    "parchmentInkMuted": "#59412A",
+    "scrollVellumDark": "#221A13",
+    "scrollRoller": "#5C3C22",
+    "scrollRollerHighlight": "#8E613B",
+    "waxSeal": "#8F221B",
+    "tomeLeather": "#2C1812",
+    "tomeSpine": "#180D0A",
+    "slotRecess": "#14100D",
+    "slotIronBorder": "#66533D"
   },
   "layout": {
     "viewportHeightFraction": 0.42,
