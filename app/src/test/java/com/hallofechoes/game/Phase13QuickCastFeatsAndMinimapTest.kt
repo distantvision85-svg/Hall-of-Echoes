@@ -105,9 +105,9 @@ class Phase13QuickCastFeatsAndMinimapTest {
             ),
             discoveredInscriptions = setOf("0:0,3")
         )
-        val (updated, newlyUnlocked) = GameEngine.evaluateFeats(RunRecords(), base)
+        val (updated, newlyUnlocked) = GameEngine.evaluateFeats(RunRecords(deepestAbyssFloor = 20), base)
         assertEquals(GameEngine.expeditionFeatCatalog.size, newlyUnlocked.size)
-        assertEquals(8, updated.unlockedFeats.size)
+        assertEquals(10, updated.unlockedFeats.size)
         assertTrue("first_blood" in updated.unlockedFeats)
         assertTrue("cartographer" in updated.unlockedFeats)
         assertTrue("lorekeeper" in updated.unlockedFeats)
@@ -116,6 +116,8 @@ class Phase13QuickCastFeatsAndMinimapTest {
         assertTrue("echoes_eternal" in updated.unlockedFeats)
         assertTrue("iron_party" in updated.unlockedFeats)
         assertTrue("speed_delver" in updated.unlockedFeats)
+        assertTrue("abyss_delver" in updated.unlockedFeats)
+        assertTrue("abyss_conqueror" in updated.unlockedFeats)
 
         val (secondRun, secondUnlocked) = GameEngine.evaluateFeats(updated, base)
         assertTrue(secondUnlocked.isEmpty())

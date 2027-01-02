@@ -234,7 +234,7 @@ fun VictoryDialog(
                             letterSpacing = 1.sp
                         )
                         Text(
-                            text = "Victories: ${runRecords.totalVictories} · Best Cycle: $bestCycle · Fastest: $fastest · Total Slain: ${runRecords.totalMonstersSlain}",
+                            text = "Victories: ${runRecords.totalVictories} · Best Cycle: $bestCycle · Fastest: $fastest · Total Slain: ${runRecords.totalMonstersSlain}" + if (runRecords.deepestAbyssFloor >= 6) " · Deepest Abyss: F${runRecords.deepestAbyssFloor}" else "",
                             color = tokens.textPrimary,
                             fontSize = 11.sp
                         )
