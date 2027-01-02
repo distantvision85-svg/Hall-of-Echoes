@@ -163,6 +163,14 @@ fun BestiaryDialog(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                if (entry.discovered) {
+                                    Text(
+                                        text = GameEngine.elementalProfileText(entry.kind),
+                                        color = tokens.accentPrimary,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 10.sp
+                                    )
+                                }
                                 Text(
                                     text = if (entry.discovered) {
                                         entry.tactic
