@@ -4,6 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -19,8 +21,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val blueprint = UiBlueprintLoader.loadFromAssets(applicationContext)
-        val artBank = ArtAssetBank.loadFromAssets(applicationContext)
         setContent {
+            val artBank by produceState(initialValue = ArtAssetBank.EMPTY) {
+                value = withContext(Dispatchers.IO) {
+                    ArtAssetBank.loadFromAssets(applicationContext)
+                }
+            }
             CompositionLocalProvider(LocalArtBank provides artBank) {
                 HallOfEchoesTheme(blueprint = blueprint) {
                     val vm: GameViewModel = viewModel()

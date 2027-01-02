@@ -80,15 +80,19 @@ class ArtAssetBank(
         else -> uiSprites["gem_topaz"]
     }
 
+    private val weaponKeyCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     fun weaponIconFor(item: Item?): ImageBitmap? {
         if (item == null) return uiSprites["weapon_unarmed"] ?: uiSprites["weapon_mace"]
-        val text = "${item.id} ${item.name}".lowercase()
-        val key = when {
-            text.contains("bow") || text.contains("sling") || text.contains("crossbow") -> "weapon_bow"
-            text.contains("staff") || text.contains("wand") || text.contains("rod") || text.contains("scepter") -> "weapon_staff"
-            text.contains("dirk") || text.contains("dagger") || text.contains("knife") -> "weapon_dirk"
-            text.contains("blade") || text.contains("sword") || text.contains("falchion") || text.contains("sabre") || text.contains("rapier") || text.contains("axe") -> "weapon_runeblade"
-            else -> "weapon_mace"
+        val key = weaponKeyCache.getOrPut(item.id) {
+            val text = "${item.id} ${item.name}".lowercase()
+            when {
+                text.contains("bow") || text.contains("sling") || text.contains("crossbow") -> "weapon_bow"
+                text.contains("staff") || text.contains("wand") || text.contains("rod") || text.contains("scepter") -> "weapon_staff"
+                text.contains("dirk") || text.contains("dagger") || text.contains("knife") -> "weapon_dirk"
+                text.contains("blade") || text.contains("sword") || text.contains("falchion") || text.contains("sabre") || text.contains("rapier") || text.contains("axe") -> "weapon_runeblade"
+                else -> "weapon_mace"
+            }
         }
         return uiSprites[key]
     }

@@ -383,4 +383,37 @@ class GameEngineTest {
             assertEquals(120, abyss.tiles.size)
         }
     }
+
+    @Test
+    fun abyssStairsDownAutoGeneratesNextDepthAndDroneCycles() {
+        val abyss1 = GameEngine.createAbyssLevel(seed = 1234L, depth = 1)
+        val fillerLevels = List(5) { idx ->
+            DungeonLevel(idx, "Floor ${idx + 1}", 12, 10, abyss1.tiles)
+        } + abyss1
+        val hero = Champion("c1", "Torin", "Vanguard", hp = 85, maxHp = 85, stamina = 80, maxStamina = 80, mana = 30, maxMana = 30)
+        // Place party on whichever passable neighbor leads onto STAIRS_DOWN at (10, 8)
+        val fromWest = abyss1.tileAt(9, 8).isPassable()
+        val startX = if (fromWest) 9 else 10
+        val startY = if (fromWest) 8 else 7
+        val moveDir = if (fromWest) Direction.EAST else Direction.SOUTH
+        val stateAtStairs = GameState(
+            partyX = startX,
+            partyY = startY,
+            partyFacing = moveDir,
+            currentLevelIndex = 5,
+            champions = listOf(hero),
+            levels = fillerLevels
+        )
+        val descended = GameEngine.moveParty(stateAtStairs, moveDir)
+        assertEquals(6, descended.currentLevelIndex)
+        assertEquals(7, descended.levels.size)
+        assertEquals("Echoing Abyss — Depth 2", descended.currentLevel.name)
+        assertEquals(1, descended.partyX)
+        assertEquals(1, descended.partyY)
+        assertEquals(
+            com.hallofechoes.game.audio.SoundEngine.biomeDroneFrequencyHz(0),
+            com.hallofechoes.game.audio.SoundEngine.biomeDroneFrequencyHz(5),
+            0.001
+        )
+    }
 }

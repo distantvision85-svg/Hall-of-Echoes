@@ -23,7 +23,7 @@ class SoundEngine {
     private val cache = ConcurrentHashMap<SoundEvent, ShortArray>()
     private val lastPlayedMs = ConcurrentHashMap<SoundEvent, Long>()
     private val released = AtomicBoolean(false)
-    private val executor: ExecutorService = Executors.newFixedThreadPool(2) { runnable ->
+    private val executor: ExecutorService = Executors.newFixedThreadPool(4) { runnable ->
         Thread(runnable, "hoe-sfx-pool").apply { isDaemon = true }
     }
 
@@ -55,7 +55,7 @@ class SoundEngine {
 
     fun updateBiomeAmbience(levelIndex: Int, active: Boolean) {
         synchronized(ambienceLock) {
-            val clamped = levelIndex.coerceIn(0, 4)
+            val clamped = biomeIndexFor(levelIndex)
             val levelChanged = activeAmbienceLevel != clamped
             activeAmbienceLevel = clamped
             ambienceShouldPlay = active
@@ -81,7 +81,7 @@ class SoundEngine {
     }
 
     private fun startAmbienceTrackLocked(levelIndex: Int) {
-        val clamped = levelIndex.coerceIn(0, 4)
+        val clamped = biomeIndexFor(levelIndex)
         val pcm = ambienceCache.computeIfAbsent(clamped) { synthesizeBiomeDrone(it) }
         runCatching {
             val track = AudioTrack.Builder()
@@ -120,7 +120,7 @@ class SoundEngine {
         val durationSec = 3.0
         val count = (sampleRate * durationSec).toInt()
         val baseFreq = biomeDroneFrequencyHz(levelIndex)
-        val overtoneRatio = when (levelIndex.coerceIn(0, 4)) {
+        val overtoneRatio = when (biomeIndexFor(levelIndex)) {
             0 -> 1.5      // Hall of Echoes: hollow stone fifth
             1 -> 1.06     // Whispering Crypts: eerie minor second beat
             2 -> 2.0      // Sunken Aqueduct: cavern octave hum
@@ -139,7 +139,9 @@ class SoundEngine {
     }
 
     companion object {
-        fun biomeDroneFrequencyHz(levelIndex: Int): Double = when (levelIndex.coerceIn(0, 4)) {
+        fun biomeIndexFor(levelIndex: Int): Int = levelIndex.coerceAtLeast(0) % 5
+
+        fun biomeDroneFrequencyHz(levelIndex: Int): Double = when (biomeIndexFor(levelIndex)) {
             0 -> 58.0  // Hall of Echoes
             1 -> 52.0  // Whispering Crypts
             2 -> 65.0  // Sunken Aqueduct
