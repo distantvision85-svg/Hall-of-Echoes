@@ -23,6 +23,7 @@ import com.hallofechoes.game.BuildConfig
 import com.hallofechoes.game.engine.DifficultyMode
 import com.hallofechoes.game.engine.GameEngine
 import com.hallofechoes.game.engine.RunRecords
+import com.hallofechoes.game.update.UpdateStatus
 
 private enum class MenuTab(val label: String) {
     EXPEDITION("EXPEDITION"),
@@ -40,6 +41,8 @@ fun SettingsDialog(
     hapticsEnabled: Boolean = true,
     keepScreenOn: Boolean = true,
     autoSaveEnabled: Boolean = true,
+    autoCheckUpdates: Boolean = true,
+    updateStatus: UpdateStatus = UpdateStatus.Idle,
     activeCheatCount: Int,
     floorName: String = "Hall of Echoes",
     floorNumber: Int = 1,
@@ -66,6 +69,10 @@ fun SettingsDialog(
     onToggleHaptics: () -> Unit = {},
     onToggleKeepScreenOn: () -> Unit = {},
     onToggleAutoSave: () -> Unit = {},
+    onToggleAutoCheckUpdates: () -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
+    onDownloadUpdate: () -> Unit = {},
+    onOpenReleases: () -> Unit = {},
     sfxVolume: Float = 1.0f,
     ambienceVolume: Float = 0.75f,
     onSfxVolumeChange: (Float) -> Unit = {},
@@ -597,6 +604,101 @@ fun SettingsDialog(
                         )
                     }
 
+                    // APP UPDATES SECTION (GitHub Releases)
+                    SettingsSectionHeader("APP UPDATES")
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(tokens.slotRecess)
+                            .border(1.dp, tokens.slotIronBorder, RoundedCornerShape(7.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        SettingsToggleRow(
+                            title = "Check Updates on Launch",
+                            subtitle = "Quietly check GitHub Releases for newer APKs",
+                            checked = autoCheckUpdates,
+                            onCheckedChange = { onToggleAutoCheckUpdates() }
+                        )
+                        val statusText = when (val u = updateStatus) {
+                            UpdateStatus.Idle -> "Installed: v${BuildConfig.VERSION_NAME} · Tap below to check GitHub Releases."
+                            UpdateStatus.Checking -> "Checking GitHub Releases…"
+                            is UpdateStatus.UpToDate -> "Up to date (v${u.currentVersion})."
+                            is UpdateStatus.UpdateAvailable -> "New version ${u.release.tagName} available!"
+                            is UpdateStatus.Downloading -> "Downloading ${u.release.tagName}… ${u.progressPercent}%"
+                            is UpdateStatus.ReadyToInstall -> if (u.needsPermissionPrompt) {
+                                "Enable 'Install unknown apps' for Hall of Echoes, then tap Install."
+                            } else {
+                                "Downloaded ${u.release.tagName}. Tap Install to update."
+                            }
+                            is UpdateStatus.Error -> u.message
+                        }
+                        Text(
+                            text = statusText,
+                            color = when (updateStatus) {
+                                is UpdateStatus.UpdateAvailable, is UpdateStatus.ReadyToInstall -> tokens.accentPrimary
+                                is UpdateStatus.Error -> tokens.danger
+                                else -> tokens.textMuted
+                            },
+                            fontSize = 10.sp,
+                            lineHeight = 14.sp
+                        )
+                        if (updateStatus is UpdateStatus.Downloading) {
+                            LinearProgressIndicator(
+                                progress = { (updateStatus.progressPercent / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                                color = tokens.accentPrimary,
+                                trackColor = tokens.shellBg
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            when (updateStatus) {
+                                is UpdateStatus.UpdateAvailable -> WaxSealButton(
+                                    label = "Download ${updateStatus.release.tagName}",
+                                    primary = true,
+                                    modifier = Modifier.weight(1.3f),
+                                    onClick = onDownloadUpdate
+                                )
+                                is UpdateStatus.ReadyToInstall -> WaxSealButton(
+                                    label = "Install ${updateStatus.release.tagName}",
+                                    primary = true,
+                                    modifier = Modifier.weight(1.3f),
+                                    onClick = onDownloadUpdate
+                                )
+                                is UpdateStatus.Downloading -> WaxSealButton(
+                                    label = "Downloading ${updateStatus.progressPercent}%",
+                                    primary = false,
+                                    enabled = false,
+                                    modifier = Modifier.weight(1.3f),
+                                    onClick = {}
+                                )
+                                is UpdateStatus.Checking -> WaxSealButton(
+                                    label = "Checking…",
+                                    primary = false,
+                                    enabled = false,
+                                    modifier = Modifier.weight(1.3f),
+                                    onClick = {}
+                                )
+                                else -> WaxSealButton(
+                                    label = "Check for Updates",
+                                    primary = true,
+                                    modifier = Modifier.weight(1.3f),
+                                    onClick = onCheckForUpdates
+                                )
+                            }
+                            WaxSealButton(
+                                label = "Releases",
+                                primary = false,
+                                modifier = Modifier.weight(0.9f),
+                                onClick = onOpenReleases
+                            )
+                        }
+                    }
+
                     // CONTROLS & GAMEPAD GUIDE
                     Box(
                         modifier = Modifier
@@ -652,7 +754,7 @@ fun SettingsDialog(
                     } else {
                         val remaining = (5 - sealTapCount).coerceAtLeast(1)
                         val sealHint = if (sealTapCount == 0) {
-                            "Hall of Echoes v${BuildConfig.VERSION_NAME} · Offline Edition"
+                            "Hall of Echoes v${BuildConfig.VERSION_NAME} · GitHub Edition"
                         } else {
                             "Arcane Seal stirs… ($remaining more)"
                         }

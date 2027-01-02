@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Exposes cached downloaded update APKs exclusively to the Android package installer. -->
+<paths>
+    <cache-path
+        name="apk_updates"
+        path="updates/" />
+</paths>

@@ -4,8 +4,12 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.hallofechoes.game.BuildConfig
 import com.hallofechoes.game.audio.SoundEngine
 import com.hallofechoes.game.engine.*
+import com.hallofechoes.game.update.AppUpdater
+import com.hallofechoes.game.update.InstallLaunchResult
+import com.hallofechoes.game.update.UpdateStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,6 +78,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _autoSaveEnabled = MutableStateFlow(prefs.getBoolean("auto_save_enabled", true))
     val autoSaveEnabled: StateFlow<Boolean> = _autoSaveEnabled.asStateFlow()
 
+    private val _autoCheckUpdates = MutableStateFlow(prefs.getBoolean("auto_check_updates", true))
+    val autoCheckUpdates: StateFlow<Boolean> = _autoCheckUpdates.asStateFlow()
+
+    private val _updateStatus = MutableStateFlow<UpdateStatus>(UpdateStatus.Idle)
+    val updateStatus: StateFlow<UpdateStatus> = _updateStatus.asStateFlow()
+
     private var lastAutoSavedFloor = _state.value.currentLevelIndex
 
     @Volatile
@@ -83,6 +93,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         soundEngine.isMuted = _isMuted.value
         soundEngine.sfxVolume = _sfxVolume.value
         soundEngine.ambienceVolume = _ambienceVolume.value
+        if (_autoCheckUpdates.value) {
+            checkForUpdates(silentIfOffline = true)
+        }
         viewModelScope.launch {
             while (isActive) {
                 delay(166L)
@@ -271,6 +284,105 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val next = !_autoSaveEnabled.value
         _autoSaveEnabled.value = next
         prefs.edit().putBoolean("auto_save_enabled", next).apply()
+    }
+
+    /** Persists whether the app performs a quiet GitHub Releases check on startup. */
+    fun toggleAutoCheckUpdates() {
+        val next = !_autoCheckUpdates.value
+        _autoCheckUpdates.value = next
+        prefs.edit().putBoolean("auto_check_updates", next).apply()
+    }
+
+    /**
+     * Checks GitHub Releases for a newer Hall of Echoes APK.
+     *
+     * @param silentIfOffline When true (startup checks), network errors revert cleanly to
+     *   [UpdateStatus.Idle] so offline play is never interrupted.
+     */
+    fun checkForUpdates(silentIfOffline: Boolean = false) {
+        if (_updateStatus.value is UpdateStatus.Checking || _updateStatus.value is UpdateStatus.Downloading) {
+            return
+        }
+        if (!silentIfOffline) {
+            _updateStatus.value = UpdateStatus.Checking
+        }
+        viewModelScope.launch {
+            val result = AppUpdater.checkForUpdate(BuildConfig.VERSION_NAME)
+            _updateStatus.value = if (silentIfOffline && result is UpdateStatus.Error) {
+                UpdateStatus.Idle
+            } else {
+                result
+            }
+        }
+    }
+
+    /**
+     * Downloads the discovered release APK (or re-launches the installer if already cached)
+     * and hands it off to the Android package installer via `FileProvider`.
+     */
+    fun downloadAndInstallUpdate() {
+        when (val current = _updateStatus.value) {
+            is UpdateStatus.ReadyToInstall -> {
+                val launch = AppUpdater.launchApkInstall(appContext, File(current.apkPath))
+                _updateStatus.value = when (launch) {
+                    InstallLaunchResult.INSTALLER_LAUNCHED -> current.copy(needsPermissionPrompt = false)
+                    InstallLaunchResult.NEEDS_UNKNOWN_SOURCES_PERMISSION -> current.copy(needsPermissionPrompt = true)
+                    InstallLaunchResult.FAILED -> UpdateStatus.Error(
+                        message = "Could not open installer. Try downloading from GitHub Releases.",
+                        releasesPageUrl = current.release.htmlUrl
+                    )
+                }
+            }
+            is UpdateStatus.UpdateAvailable -> {
+                val release = current.release
+                _updateStatus.value = UpdateStatus.Downloading(release, progressPercent = 0)
+                viewModelScope.launch {
+                    val download = AppUpdater.downloadApk(appContext, release) { pct ->
+                        _updateStatus.value = UpdateStatus.Downloading(release, progressPercent = pct)
+                    }
+                    download.fold(
+                        onSuccess = { apkFile ->
+                            val launch = AppUpdater.launchApkInstall(appContext, apkFile)
+                            _updateStatus.value = when (launch) {
+                                InstallLaunchResult.INSTALLER_LAUNCHED -> UpdateStatus.ReadyToInstall(
+                                    release = release,
+                                    apkPath = apkFile.absolutePath,
+                                    needsPermissionPrompt = false
+                                )
+                                InstallLaunchResult.NEEDS_UNKNOWN_SOURCES_PERMISSION -> UpdateStatus.ReadyToInstall(
+                                    release = release,
+                                    apkPath = apkFile.absolutePath,
+                                    needsPermissionPrompt = true
+                                )
+                                InstallLaunchResult.FAILED -> UpdateStatus.Error(
+                                    message = "APK downloaded, but installer could not start. Open Releases instead.",
+                                    releasesPageUrl = release.htmlUrl
+                                )
+                            }
+                        },
+                        onFailure = { err ->
+                            _updateStatus.value = UpdateStatus.Error(
+                                message = err.message ?: "Download failed. Try GitHub Releases.",
+                                releasesPageUrl = release.htmlUrl
+                            )
+                        }
+                    )
+                }
+            }
+            else -> checkForUpdates(silentIfOffline = false)
+        }
+    }
+
+    /** Opens the Hall of Echoes GitHub Releases page in the device browser. */
+    fun openReleasesPage() {
+        val url = when (val s = _updateStatus.value) {
+            is UpdateStatus.UpdateAvailable -> s.release.htmlUrl
+            is UpdateStatus.Downloading -> s.release.htmlUrl
+            is UpdateStatus.ReadyToInstall -> s.release.htmlUrl
+            is UpdateStatus.Error -> s.releasesPageUrl
+            else -> AppUpdater.RELEASES_PAGE_URL
+        }
+        AppUpdater.openReleasesPage(appContext, url)
     }
 
     fun forgeUpgradeEquipped(champIndex: Int, slot: EquipmentSlot) =
