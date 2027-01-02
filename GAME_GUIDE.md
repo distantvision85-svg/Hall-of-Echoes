@@ -17,7 +17,7 @@
 - **Unified Expedition, Saves & Settings Scroll (`SettingsDialog.kt`):**
   - **Expedition Tab:** Live party telemetry, Quick-Save (Slot 1), Quick-Heal, Camp/Sleep, Automap, Echoes Codex, Bestiary, and Expedition Feats.
   - **Saves Tab:** 3 atomic JSON save slots (`filesDir`) with inline load, save, and confirmation-guarded delete.
-  - **Settings Tab:** Master mute, independent SFX and biome ambience sliders, haptics, viewport swipe-to-turn (with invert option), 5×5 corner radar toggle, auto-save on floor change, keep-screen-awake, gamepad/keyboard reference, **App Updates** controls, and the 5-tap Arcane Cheat Seal.
+  - **Settings Tab:** Master mute, independent SFX and biome ambience sliders, haptics, viewport swipe-to-turn (with invert option), 5×5 corner radar toggle, auto-save on floor change, keep-screen-awake, gamepad/keyboard reference, **App Updates** controls, and direct access to the **Forbidden Echoes — Cheat Menu**.
 - **Controls & Immersion (`MainActivity.kt`, `DungeonHudScreen.kt`):** Edge-to-edge immersive fullscreen with transient swipe-to-reveal system bars, display-cutout padding, compact cobblestone D-pad, optional viewport swipe turning, and hardware keyboard/gamepad bindings (`WASD` / D-Pad, `Q`/`E` strafe, `Space`/`A` attack, `F`/`X` interact, `H`/`Y` quick-heal, `I`/`B` bag, `M` map).
 - **In-App GitHub Releases Updater (`AppUpdater.kt`):** Quietly checks `releases/latest` on startup (when enabled in Settings), displays a tappable update banner on the Title Screen, downloads the APK to private app cache with progress reporting, and hands off installation via Android `FileProvider`.
 

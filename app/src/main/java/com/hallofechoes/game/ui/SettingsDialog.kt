@@ -36,7 +36,7 @@ private enum class MenuTab(val label: String) {
  *
  * Consolidates live expedition telemetry, quick-save/quick-heal/camp utilities, 3-slot save
  * management, persisted audio/control/display toggles, GitHub Releases update controls, and
- * the 5-tap Arcane Cheat Seal into a single cohesive menu.
+ * permanent access to the Arcane Cheat Menu into a single cohesive menu.
  */
 @Composable
 fun SettingsDialog(
@@ -102,8 +102,6 @@ fun SettingsDialog(
     val gearIcon = art.uiSprite("icon_gear")
 
     var activeTab by remember { mutableStateOf(MenuTab.EXPEDITION) }
-    var sealTapCount by remember { mutableIntStateOf(0) }
-    var sealUnlocked by remember { mutableStateOf(activeCheatCount > 0) }
     var confirmDeleteSlot by remember { mutableStateOf<Int?>(null) }
     var confirmNewExpedition by remember { mutableStateOf(false) }
     var confirmTitleReturn by remember { mutableStateOf(false) }
@@ -746,46 +744,28 @@ fun SettingsDialog(
                         }
                     }
 
-                    // Semi-hidden Arcane Cheat Seal (tap 5x to reveal Forbidden Echoes button)
-                    if (sealUnlocked) {
-                        val badge = if (activeCheatCount > 0) " ($activeCheatCount active)" else ""
-                        WaxSealButton(
-                            label = "Forbidden Echoes — Cheat Menu$badge",
-                            primary = false,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                onDismiss()
-                                onOpenCheatMenu()
-                            }
+                    // Permanent Arcane Cheat Menu button + version footer
+                    val cheatBadge = if (activeCheatCount > 0) " ($activeCheatCount active)" else ""
+                    WaxSealButton(
+                        label = "Forbidden Echoes — Cheat Menu$cheatBadge",
+                        primary = false,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            onDismiss()
+                            onOpenCheatMenu()
+                        }
+                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "Hall of Echoes v${BuildConfig.VERSION_NAME} · GitHub Edition",
+                            color = tokens.textMuted.copy(alpha = 0.72f),
+                            fontSize = 10.sp
                         )
-                    } else {
-                        val remaining = (5 - sealTapCount).coerceAtLeast(1)
-                        val sealHint = if (sealTapCount == 0) {
-                            "Hall of Echoes v${BuildConfig.VERSION_NAME} · GitHub Edition"
-                        } else {
-                            "Arcane Seal stirs… ($remaining more)"
-                        }
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(tokens.shellBg)
-                                .border(1.dp, tokens.borderColor.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
-                                .clickable {
-                                    sealTapCount += 1
-                                    if (sealTapCount >= 5) {
-                                        sealUnlocked = true
-                                    }
-                                }
-                        ) {
-                            Text(
-                                text = sealHint,
-                                color = tokens.textMuted.copy(alpha = 0.78f),
-                                fontSize = 10.sp
-                            )
-                        }
                     }
                 }
             }

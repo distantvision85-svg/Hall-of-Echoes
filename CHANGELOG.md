@@ -2,6 +2,10 @@
 
 All notable changes to **Hall of Echoes** are documented here.
 
+## [3.2.5] - 2027-01-02
+### Changed
+- Made the **Forbidden Echoes — Cheat Menu** button permanently visible in the **Settings** tab (removing the 5-tap hidden seal requirement) alongside a clean version footer.
+
 ## [3.2.4] - 2027-01-02
 ### Documentation & Code Comments
 - Expanded `README.md`, `GAME_GUIDE.md`, and `docs/PLAY_STORE_LISTING.md` to reflect the current architecture, Ancient Scroll UI, animated Arcane Grimoire, Diablo-style inventory, unified Settings/Expedition menu, and in-app updater.
